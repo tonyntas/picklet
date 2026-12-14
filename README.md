@@ -1,10 +1,10 @@
 # Glimpse
 
-A small, read-only Android photo viewer for handing a phone to a child. Open directly from the Android share sheet, or open an experimental Google Photos album link. This proof of concept has no backend, analytics, advertising, accounts or gallery-wide storage permission. It supports photos, mixed photo and video selections, and a stack view. Android app pinning is separate and optional.
+A small, read-only Android photo viewer for handing a phone to a child. Open directly from the Android share sheet, or open an experimental Google Photos album link. This proof of concept has no backend, analytics, advertising, accounts or gallery-wide storage permission. It supports photos and mixed photo and video selections. Android app pinning is separate and optional.
 
 ## Media support in version 0.2
 
-- **Stacks**. When sharing from Google Photos choose **Includes photo stacks** if available. Share one stack at a time. Select **View as one stack** on the review screen to get a thumbnail strip. Choose **Start viewing** for ordinary browsing. This is manual grouping of a single selection. The viewer cannot recreate Google's stack boundaries, pick a missing frame or infer a top pick.
+- **Stacks**. Photos shared from a Google Photos stack appear as ordinary pictures in the selection.
 - **Video**. Share individual or mixed clips. Tap Play video. Done, Back or playback completion returns to the current picture. Android uses Media3 and on-device codecs. The browser preview uses browser codecs. Google album video detection and the download URL suffix are experimental. A poster does not guarantee a playable stream.
 - **Motion Photos**. For Android direct shares, the viewer checks the first 128 KiB for common motion metadata, then offers Media3 playback from the original file. Test with an original motion JPEG. A stripped still, unsupported layout, HEIC motion or a provider that does not support seeking may prevent playback. This detection does not apply to shared album links.
 - **Apple Live Photos**. If a matching HEIC, HEIF or JPEG and MOV arrive together, tap Paired clip to play the movie. This pairs an unambiguous two-file match by filename stem, not Apple asset identifier. Both files remain in the set. If only a still arrives, export the Live Photo as a video first. There is no iOS app in this archive.
@@ -74,7 +74,7 @@ The probe uses the same parser but Node's network implementation. A pass does no
 ## Evidence and remaining tests
 
 - Passed 12 Node tests including 5,000 simulated items across 17 pages, 20,000 across 67 pages, cancellation, failure, video retention, de-duplication and URL checks.
-- Passed 24 browser checks in an offscreen Qt WebEngine browser, including playing a local WebM pattern clip, mixed stacks, name pairing, moving to picture 5,000, simulated gestures, early viewing, refresh, changed and revoked albums, and partial results. The images are generated artwork and the test clip is an FFmpeg test pattern. The test substitutes the Google transport.
+- Passed 24 browser checks in an offscreen Qt WebEngine browser, including playing a local WebM pattern clip, mixed selections, name pairing, moving to picture 5,000, simulated gestures, early viewing, refresh, changed and revoked albums, and partial results. The images are generated artwork and the test clip is an FFmpeg test pattern. The test substitutes the Google transport.
 - The Java network class compiled and passed local checks for origin validation, response sizes and cancellation. The Android activity and media helper were syntax-checked only. Android video, motion metadata, high-resolution decoding and mixed shares have not been verified on a device. Gradle could not download its distribution in the build environment. The Android SDK was absent and the public sample album request was blocked.
 - Still required on Android before real use: verify the build, single and multiple image intents, album text and paste flows, screen rotation, pinning, unpinning, device Back and session disposal. Check a non-sensitive live album at 301, 1,000 and 5,000 photos. Compare counts, first and last pictures, time to first picture and memory while scrolling quickly. Test Wi-Fi loss, a removed photo, a new photo and revoked link access. Do not assume a live 5,000-photo album works until this passes.
 

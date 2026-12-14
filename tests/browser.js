@@ -56,10 +56,10 @@ async function run() {
   check(pair[0].paired===pair[1] && pair.length===3 && pair[2].video,'Pair recognised and originals retained');
   const video=new File([Uint8Array.from(atob(sampleVideo),c=>c.charCodeAt(0))],'demo.webm',{type:'video/webm'});
   chooseSet([{id:0,demo:0},{id:1,file:video,video:true},{id:2,demo:2}]);
-  $('stackStart').click();
-  check(stack && $('strip').childElementCount===3,'Stack strip');
-  $('strip').children[1].click();
-  check(position===1 && !$('playClip').hidden,'Video in mixed stack');
+  begin();
+  check(position===0 && $('index').textContent==='1 / 3','Mixed selection opens normally');
+  go(1);
+  check(position===1 && !$('playClip').hidden,'Video in mixed selection');
   const started=new Promise(resolve=>{
     $('movie').onplaying=()=>resolve(true);
     setTimeout(()=>resolve(false),1500);

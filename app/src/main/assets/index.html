@@ -34,7 +34,7 @@
 <section id="guide" hidden>
 <h2>For parents</h2>
 <h3>Share photos and videos</h3>
-<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Choose Includes photo stacks when offered, then View as one stack. Android allows up to about 285 items in one share, so split larger selections or use a shared album link.</p>
+<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Photos from a stack appear as ordinary pictures. Android allows up to about 285 items in one share, so split larger selections or use a shared album link.</p>
 <h3>Share a whole album</h3>
 <p>In Google Photos, open a dedicated album and turn off Collaborate. Create a link and share or paste it into Glimpse on Android. Anyone with the link can see the album. This experimental reader may stop working if Google changes its pages.</p>
 <h3>Before handing over</h3>
@@ -50,7 +50,6 @@
 <div id="samples"></div>
 <h2 id="total"></h2><p id="details"></p>
 <button class="primary" id="start">Start viewing</button>
-<button hidden id="stackStart">View as one stack</button>
 <button id="refresh">Check for changes</button>
 <button id="cancel">Cancel</button>
 </section>
@@ -69,7 +68,7 @@
 <input type="range" min="1" value="1" id="seek" aria-label="Picture number">
 <button id="next" class="round" aria-label="Next picture"><svg><use href="#right"/></svg></button>
 </div>
-<button hidden id="playClip">Play</button><div id="strip" hidden></div>
+<button hidden id="playClip">Play</button>
 <video id="movie" playsinline controls controlslist="nodownload noremoteplayback nofullscreen" disablepictureinpicture hidden></video>
 <button id="movieClose" hidden>Done</button>
 <p id="hint" hidden></p>
