@@ -172,7 +172,46 @@ function clear() {
   $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
   $('viewIcon').setAttribute('href','#gridIcon');$('toggle').setAttribute('aria-label','All pictures');
 }
-function home() { clear();show('home'); }
+let savedSet=[],savedPosition=0;
+const itemCount=n=>count(n)+' item'+(n===1?'':'s');
+function home() { clear();show('home');renderResume(); }
+function renderResume() {
+  const hasSet=savedSet.length>0;
+  $('continue').hidden=!hasSet;
+  if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
+  $('open').classList.toggle('primary',!hasSet);
+}
+function reviewSet(list,visitOnly) {
+  clear();items=list;complete=true;show('review');updateReview();
+  $('visitOnly').hidden=!visitOnly;
+  $('visitOnly').textContent=visitOnly===1?'1 shared item will need sharing again next time':
+    count(visitOnly)+' shared items will need sharing again next time';
+  $('addMore').hidden=!android;
+}
+// A share or a pick lands on review so the parent can add more. A plain launch offers to continue.
+function showCollection(data,picked) {
+  savedSet=classify(data.media||[]);
+  savedPosition=Math.max(0,Math.min(data.position||0,savedSet.length-1));
+  const arrived=picked || data.shared>0;
+  if(arrived && savedSet.length) return reviewSet(savedSet,data.visitOnly||0);
+  home();
+  if(arrived) say('No supported media were found in this selection.');
+}
+async function collectionChanged(picked) {
+  try {
+    const data=await (await fetch('/init',{cache:'no-store'})).json();
+    if(data.error) throw Error('FORMAT');
+    if(data.text) { home();$('url').value=Album.link(data.text);return; }
+    showCollection(data,picked);
+  } catch(e) { fail(e); }
+}
+function continueViewing() {
+  clear();items=savedSet;complete=true;begin(savedPosition);
+}
+function startNewSet() {
+  if(!android) { savedSet=[];savedPosition=0;home();return; }
+  fetch('/clear',{cache:'no-store'}).then(()=>collectionChanged(false)).catch(()=>{});
+}
 function end() {
   if(android) location.href='/finish';
   else home();
@@ -270,9 +309,9 @@ document.addEventListener('visibilitychange',()=>{
   if(grid) { $('rail').replaceChildren();renderGrid(); }
   if(Date.now()-lastCheck>15000) verify();
 });
-function begin() {
+function begin(start=0) {
   if(!items.length)return;
-  reading=ready=true;position=0;
+  reading=ready=true;position=Math.max(0,Math.min(start,items.length-1));
   $('samples').replaceChildren();
   $('missing').textContent='Picture unavailable';$('toggle').hidden=false;
   show('reader');paint();
@@ -300,6 +339,7 @@ function transform() {
 }
 function paint() {
   detailImage=null;closeVideo();autoplayed=null;
+  rememberPosition();
   zoom=1;x=y=0;counter();mediaControls();
   for (const [key,img] of cache) if(Math.abs(key-position)>1) {
     img.removeAttribute('src');cache.delete(key);
@@ -321,6 +361,12 @@ function paint() {
       if(img.complete && !img.naturalWidth && !items[i].video) $('missing').hidden=false;
     }
   }
+}
+// Album sessions are online and re-read each time, so only the saved set keeps its place.
+function rememberPosition() {
+  if(items!==savedSet) return;
+  savedPosition=position;
+  if(android) fetch('/position?index='+position,{cache:'no-store'}).catch(()=>{});
 }
 function go(n) { if(ready && n>=0 && n<items.length && n!==position){position=n;paint();} }
 function geometry() {
@@ -426,8 +472,11 @@ document.onkeydown=e=>{
 };
 $('help').onclick=()=>show('guide');$('done').onclick=$('cancel').onclick=home;
 $('refresh').onclick=()=>loadAlbum(source);
-$('start').onclick=begin;
-$('open').onclick=()=>android?loadAlbum($('url').value):$('files').click();
+$('start').onclick=()=>begin(items===savedSet?savedPosition:0);
+$('continueViewing').onclick=continueViewing;
+$('newSet').onclick=startNewSet;
+$('addMore').onclick=()=>{location.href='/pick';};
+$('open').onclick=()=>{ if(android) location.href='/pick'; else $('files').click(); };
 $('files').onchange=e=>chooseSet(classify([...e.target.files].filter(f=>/^(image|video)\//i.test(f.type)).map(file=>({file,name:file.name,mime:file.type}))));
 function showPreparing(total) {
   show('review');
@@ -446,19 +495,11 @@ async function init() {
   }
   $('intro').textContent='Show a child only the photos and videos you pick.';
   $('shareTip').hidden=$('linkIntro').hidden=false;
-  $('linkBox').hidden=false;$('openLabel').textContent='Open shared album';
+  $('linkBox').hidden=false;
   $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();
-  try {
-    const data=await (await fetch('/init',{cache:'no-store'})).json();
-    if(data.error)throw Error('FORMAT');
-    if(data.text) {
-      $('url').value=Album.link(data.text);
-      $('openLabel').textContent='Open shared album';
-    } else if(data.media) chooseSet(classify(data.media));
-    else if(data.count) direct(Array.from({length:data.count},(_,local)=>({local,id:local})));
-  } catch(e){fail(e);}
+  await collectionChanged(false);
 }
 init();

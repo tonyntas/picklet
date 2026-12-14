@@ -92,6 +92,10 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 .tip{display:flex;flex-direction:column;gap:4px;text-align:left;background:#e6eddf;color:#195246;border-radius:17px;padding:14px 16px;margin:0 0 18px;font-size:14px;line-height:1.5}
 .tip strong{font-size:15px}
 #linkIntro{margin:0 0 12px;font-size:15px}
+.resume{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
+.resume #newSet,#addMore,#open:not(.primary){background:#e6eddf;color:#195246;min-height:52px}
+#addMore{margin-top:13px}
+.warning{background:#fff1d6;color:#7a4b0d;border-radius:12px;padding:12px 14px;margin:0 0 18px;font-size:15px}
 </style>
 </head>
 <body>
@@ -110,6 +114,7 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 <section id="home">
 <h1 id="headline">Just the photos<br>you choose.</h1>
 <p id="intro">Show a child only the photos and videos you pick.</p>
+<div id="continue" class="resume" hidden><button class="primary" id="continueViewing"></button><button id="newSet">Start a new set</button></div>
 <div id="shareTip" class="tip" hidden><strong>Share straight from your gallery</strong><span>In Google Photos or your gallery app, select photos or videos, tap <b>Share</b> and choose <b>Glimpse</b>. Android allows up to about 285 items in one share.</span></div>
 <p id="linkIntro" hidden>Or open a whole shared album from its link.</p>
 <div id="linkBox" hidden><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link"></div>
@@ -135,7 +140,9 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 <div id="preparing" class="spinner" role="progressbar" aria-label="Preparing selection" hidden></div>
 <div id="samples"></div>
 <h2 id="total"></h2><p id="details"></p>
+<p id="visitOnly" class="warning" hidden></p>
 <button class="primary" id="start">Start viewing</button>
+<button id="addMore" hidden>Add more</button>
 <button id="refresh">Check for changes</button>
 <button id="cancel">Cancel</button>
 </section>
@@ -453,7 +460,46 @@ function clear() {
   $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
   $('viewIcon').setAttribute('href','#gridIcon');$('toggle').setAttribute('aria-label','All pictures');
 }
-function home() { clear();show('home'); }
+let savedSet=[],savedPosition=0;
+const itemCount=n=>count(n)+' item'+(n===1?'':'s');
+function home() { clear();show('home');renderResume(); }
+function renderResume() {
+  const hasSet=savedSet.length>0;
+  $('continue').hidden=!hasSet;
+  if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
+  $('open').classList.toggle('primary',!hasSet);
+}
+function reviewSet(list,visitOnly) {
+  clear();items=list;complete=true;show('review');updateReview();
+  $('visitOnly').hidden=!visitOnly;
+  $('visitOnly').textContent=visitOnly===1?'1 shared item will need sharing again next time':
+    count(visitOnly)+' shared items will need sharing again next time';
+  $('addMore').hidden=!android;
+}
+// A share or a pick lands on review so the parent can add more. A plain launch offers to continue.
+function showCollection(data,picked) {
+  savedSet=classify(data.media||[]);
+  savedPosition=Math.max(0,Math.min(data.position||0,savedSet.length-1));
+  const arrived=picked || data.shared>0;
+  if(arrived && savedSet.length) return reviewSet(savedSet,data.visitOnly||0);
+  home();
+  if(arrived) say('No supported media were found in this selection.');
+}
+async function collectionChanged(picked) {
+  try {
+    const data=await (await fetch('/init',{cache:'no-store'})).json();
+    if(data.error) throw Error('FORMAT');
+    if(data.text) { home();$('url').value=Album.link(data.text);return; }
+    showCollection(data,picked);
+  } catch(e) { fail(e); }
+}
+function continueViewing() {
+  clear();items=savedSet;complete=true;begin(savedPosition);
+}
+function startNewSet() {
+  if(!android) { savedSet=[];savedPosition=0;home();return; }
+  fetch('/clear',{cache:'no-store'}).then(()=>collectionChanged(false)).catch(()=>{});
+}
 function end() {
   if(android) location.href='/finish';
   else home();
@@ -551,9 +597,9 @@ document.addEventListener('visibilitychange',()=>{
   if(grid) { $('rail').replaceChildren();renderGrid(); }
   if(Date.now()-lastCheck>15000) verify();
 });
-function begin() {
+function begin(start=0) {
   if(!items.length)return;
-  reading=ready=true;position=0;
+  reading=ready=true;position=Math.max(0,Math.min(start,items.length-1));
   $('samples').replaceChildren();
   $('missing').textContent='Picture unavailable';$('toggle').hidden=false;
   show('reader');paint();
@@ -581,6 +627,7 @@ function transform() {
 }
 function paint() {
   detailImage=null;closeVideo();autoplayed=null;
+  rememberPosition();
   zoom=1;x=y=0;counter();mediaControls();
   for (const [key,img] of cache) if(Math.abs(key-position)>1) {
     img.removeAttribute('src');cache.delete(key);
@@ -602,6 +649,12 @@ function paint() {
       if(img.complete && !img.naturalWidth && !items[i].video) $('missing').hidden=false;
     }
   }
+}
+// Album sessions are online and re-read each time, so only the saved set keeps its place.
+function rememberPosition() {
+  if(items!==savedSet) return;
+  savedPosition=position;
+  if(android) fetch('/position?index='+position,{cache:'no-store'}).catch(()=>{});
 }
 function go(n) { if(ready && n>=0 && n<items.length && n!==position){position=n;paint();} }
 function geometry() {
@@ -707,8 +760,11 @@ document.onkeydown=e=>{
 };
 $('help').onclick=()=>show('guide');$('done').onclick=$('cancel').onclick=home;
 $('refresh').onclick=()=>loadAlbum(source);
-$('start').onclick=begin;
-$('open').onclick=()=>android?loadAlbum($('url').value):$('files').click();
+$('start').onclick=()=>begin(items===savedSet?savedPosition:0);
+$('continueViewing').onclick=continueViewing;
+$('newSet').onclick=startNewSet;
+$('addMore').onclick=()=>{location.href='/pick';};
+$('open').onclick=()=>{ if(android) location.href='/pick'; else $('files').click(); };
 $('files').onchange=e=>chooseSet(classify([...e.target.files].filter(f=>/^(image|video)\//i.test(f.type)).map(file=>({file,name:file.name,mime:file.type}))));
 function showPreparing(total) {
   show('review');
@@ -727,20 +783,12 @@ async function init() {
   }
   $('intro').textContent='Show a child only the photos and videos you pick.';
   $('shareTip').hidden=$('linkIntro').hidden=false;
-  $('linkBox').hidden=false;$('openLabel').textContent='Open shared album';
+  $('linkBox').hidden=false;
   $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();
-  try {
-    const data=await (await fetch('/init',{cache:'no-store'})).json();
-    if(data.error)throw Error('FORMAT');
-    if(data.text) {
-      $('url').value=Album.link(data.text);
-      $('openLabel').textContent='Open shared album';
-    } else if(data.media) chooseSet(classify(data.media));
-    else if(data.count) direct(Array.from({length:data.count},(_,local)=>({local,id:local})));
-  } catch(e){fail(e);}
+  await collectionChanged(false);
 }
 init();
 
@@ -876,10 +924,19 @@ async function run() {
   home();transport=async req=>req.body?'bad page':album(400)(req);
   await loadAlbum(module.exports.url);
   check(!items.length && !$('notice').hidden,'Broken continuation clears partial results');
+  const media=count=>Array.from({length:count},(_,local)=>({local,name:'photo'+local+'.jpg',mime:'image/jpeg'}));
+  showCollection({media:media(3),position:1,visitOnly:0,shared:0},false);
+  check(!$('home').hidden && !$('continue').hidden && $('continue').textContent.includes('3 items') &&
+    $('continue').textContent.includes('picture 2'),'Saved set offers to continue');
+  showCollection({media:media(5),position:0,visitOnly:2,shared:2},false);
+  check(!$('review').hidden && $('total').textContent==='5 items' &&
+    $('visitOnly').textContent==='2 shared items will need sharing again next time','Shared items are flagged as this visit only');
+  showCollection({media:[],position:0,visitOnly:0,shared:0},false);
+  check(!$('home').hidden && $('continue').hidden,'Empty set hides continue');
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }
-run().catch(e=>'FAIL '+e.message+' '+e.stack).then(result=>{
+run().catch(e=>{console.log('GLIMPSE FAIL '+e.message);return 'FAIL '+e.message+' '+e.stack;}).then(result=>{
   document.body.textContent=result;document.body.style.cssText='white-space:pre-line;font:15px/1.8 sans-serif;padding:18px';
 });
 

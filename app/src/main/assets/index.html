@@ -24,6 +24,7 @@
 <section id="home">
 <h1 id="headline">Just the photos<br>you choose.</h1>
 <p id="intro">Show a child only the photos and videos you pick.</p>
+<div id="continue" class="resume" hidden><button class="primary" id="continueViewing"></button><button id="newSet">Start a new set</button></div>
 <div id="shareTip" class="tip" hidden><strong>Share straight from your gallery</strong><span>In Google Photos or your gallery app, select photos or videos, tap <b>Share</b> and choose <b>Glimpse</b>. Android allows up to about 285 items in one share.</span></div>
 <p id="linkIntro" hidden>Or open a whole shared album from its link.</p>
 <div id="linkBox" hidden><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link"></div>
@@ -49,7 +50,9 @@
 <div id="preparing" class="spinner" role="progressbar" aria-label="Preparing selection" hidden></div>
 <div id="samples"></div>
 <h2 id="total"></h2><p id="details"></p>
+<p id="visitOnly" class="warning" hidden></p>
 <button class="primary" id="start">Start viewing</button>
+<button id="addMore" hidden>Add more</button>
 <button id="refresh">Check for changes</button>
 <button id="cancel">Cancel</button>
 </section>

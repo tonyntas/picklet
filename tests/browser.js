@@ -101,9 +101,18 @@ async function run() {
   home();transport=async req=>req.body?'bad page':album(400)(req);
   await loadAlbum(module.exports.url);
   check(!items.length && !$('notice').hidden,'Broken continuation clears partial results');
+  const media=count=>Array.from({length:count},(_,local)=>({local,name:'photo'+local+'.jpg',mime:'image/jpeg'}));
+  showCollection({media:media(3),position:1,visitOnly:0,shared:0},false);
+  check(!$('home').hidden && !$('continue').hidden && $('continue').textContent.includes('3 items') &&
+    $('continue').textContent.includes('picture 2'),'Saved set offers to continue');
+  showCollection({media:media(5),position:0,visitOnly:2,shared:2},false);
+  check(!$('review').hidden && $('total').textContent==='5 items' &&
+    $('visitOnly').textContent==='2 shared items will need sharing again next time','Shared items are flagged as this visit only');
+  showCollection({media:[],position:0,visitOnly:0,shared:0},false);
+  check(!$('home').hidden && $('continue').hidden,'Empty set hides continue');
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }
-run().catch(e=>'FAIL '+e.message+' '+e.stack).then(result=>{
+run().catch(e=>{console.log('GLIMPSE FAIL '+e.message);return 'FAIL '+e.message+' '+e.stack;}).then(result=>{
   document.body.textContent=result;document.body.style.cssText='white-space:pre-line;font:15px/1.8 sans-serif;padding:18px';
 });
