@@ -1,8 +1,8 @@
 # Glimpse
 
-A small, read-only Android photo viewer for handing a phone to a child. Open directly from the Android share sheet, or open an experimental Google Photos album link. This proof of concept has no backend, analytics, advertising, accounts or gallery-wide storage permission. It supports photos and mixed photo and video selections. Android app pinning is separate and optional.
+A small, read-only Android photo viewer for handing a phone to a child, built for offline viewing. Choose photos and videos with the Android photo picker and Glimpse remembers the set and the last picture viewed, so the next visit can continue without choosing again. Items can also be shared in from Google Photos for a single visit. Google Photos album links are an optional extra that needs an internet connection. There is no backend, analytics, advertising, account or gallery-wide storage permission. Android app pinning is separate and optional.
 
-## Media support in version 0.2
+## Media support in version 0.7
 
 - **Stacks**. Photos shared from a Google Photos stack appear as ordinary pictures in the selection.
 - **Video**. Share individual or mixed clips. Tap Play video. Done, Back or playback completion returns to the current picture. Android uses Media3 and on-device codecs. The browser preview uses browser codecs. Google album video detection and the download URL suffix are experimental. A poster does not guarantee a playable stream.
@@ -10,7 +10,7 @@ A small, read-only Android photo viewer for handing a phone to a child. Open dir
 - **Apple Live Photos**. If a matching HEIC, HEIF or JPEG and MOV arrive together, tap Paired clip to play the movie. This pairs an unambiguous two-file match by filename stem, not Apple asset identifier. Both files remain in the set. If only a still arrives, export the Live Photo as a video first. There is no iOS app in this archive.
 - **High resolution**. Zoom asks Android for a second decode at up to 4,096 pixels on the long edge, with a 12 MP and heap-based safety cap. The original files are never modified. This is not pixel-perfect original resolution or guaranteed HDR. For a real test, zoom into a 48 MP picture and inspect fine detail before and after the second decode.
 - **Other pictures**. Android uses ImageDecoder for handset-supported formats, including HEIF and AVIF where supported. Directly shared GIF and WebP files up to 16 MiB are passed to WebView for animation. Test PNG transparency and animated files alongside your phone's native camera output. Proprietary formats, RAW variants, depth, portrait effects and panorama interaction may differ from the built-in gallery. The browser preview depends on browser decoding and is best tested with JPEG, PNG and WebM or MP4.
-- **Privacy**. The mixed-media share target may appear for unrelated multi-file shares. The app filters MIME types from the provider and uses only explicitly shared content URIs. File display names are used locally to identify possible pairs. No file is uploaded for format conversion.
+- **Privacy**. The mixed-media share target may appear for unrelated multi-file shares. The app filters MIME types from the provider and uses only content URIs that were explicitly shared or picked. Picked items are remembered as references only, never copies. File display names are used locally to identify possible pairs. No file is uploaded for format conversion.
 
 ## Try it
 
@@ -29,10 +29,11 @@ On Windows use gradlew.bat. This archive contains source code. No APK has been b
 
 ## Use with Google Photos on Android
 
-1. For a small set, open an album or a face group in Google Photos and select the individual pictures. Use Share and choose Glimpse. The app displays just the shared images. The sender decides what it can share. An individual face group is never exposed to Glimpse.
-2. For a whole album, first try non-sensitive pictures. In Google Photos, use a dedicated album, switch off Collaborate and create a share link. Send the link as text to Glimpse or paste it into the app. Tap Open shared album. If your account supports Live Albums, a parent can choose a person when creating that album. Face matching can include mistakes.
-3. Check the preview and the count. Start viewing can be used as soon as photos arrive. Later pages from the same load will appear as they arrive. For a child, review the complete source album before handing over the device. The preview shows just three thumbnails. Check for changes rereads the album and reports additions and removals before viewing.
-4. Pin Glimpse with Android before handing over the phone. Swiping, zooming and the grid stay within the set. There are no delete, edit or share controls. Back returns from the grid or restores controls. When finished, unpin first and hold the padlock for two seconds. A hold gesture is not authentication.
+1. **Choose photos and videos** opens the Android photo picker. Pick a batch, then use **Add more** on the review screen for further batches. Glimpse asks Android to keep access to each picked item and stores only a short list of references and the last position in its private storage. No photo or video is copied. Next time, **Continue viewing** reopens the set at the same picture. **Start a new set** clears the list and hands the access back to Android. Android allows at most 5,000 remembered items per app. Items stored only in Google's cloud still need a connection to load and show **Not available offline** without one.
+2. **Share from Google Photos.** Open an album or a person, select the pictures and use Share → Glimpse. Android allows up to about 285 items in one share. Shared items join the current set for this visit only, because Android does not let an app keep access to shared items after it closes. The review screen says how many will need sharing again.
+3. **Shared album link (needs internet).** Under Shared album link on the home screen, paste the link of a dedicated album with Collaborate switched off and tap Open shared album. Every photo loads from Google while viewing, nothing is remembered between visits, and viewing pauses if the connection drops.
+4. Check the preview and the count. For an album link, Start viewing can be used as soon as photos arrive and later pages appear as they arrive. For a child, review the complete set before handing over the device.
+5. Pin Glimpse with Android before handing over the phone. Swiping, zooming and the grid stay within the set. There are no delete, edit or share controls. Back returns from the grid or restores controls. When finished, unpin first and hold the padlock for two seconds. A hold gesture is not authentication.
 
 ## Experimental album support
 

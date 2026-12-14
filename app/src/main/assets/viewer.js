@@ -201,7 +201,7 @@ async function collectionChanged(picked) {
   try {
     const data=await (await fetch('/init',{cache:'no-store'})).json();
     if(data.error) throw Error('FORMAT');
-    if(data.text) { home();$('url').value=Album.link(data.text);return; }
+    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
     showCollection(data,picked);
   } catch(e) { fail(e); }
 }
@@ -350,7 +350,7 @@ function paint() {
     let img=cache.get(i);
     if(!img) {
       img=new Image();img.alt='Picture '+(i+1);img.decoding='async';
-      img.onerror=()=>{if(cache.get(i)===img && position===i && !items[i].video) $('missing').hidden=false;};
+      img.onerror=()=>{if(cache.get(i)===img && position===i && !items[i].video) showMissing();};
       img.onload=()=>{if(position===i)transform();};
       if(!(items[i].file && items[i].video))img.src=imageURL(items[i]);
       else img.alt='';
@@ -358,7 +358,7 @@ function paint() {
     }
     if(i===position) {
       $('frame').replaceChildren(img);transform();
-      if(img.complete && !img.naturalWidth && !items[i].video) $('missing').hidden=false;
+      if(img.complete && !img.naturalWidth && !items[i].video) showMissing();
     }
   }
 }
@@ -367,6 +367,10 @@ function rememberPosition() {
   if(items!==savedSet) return;
   savedPosition=position;
   if(android) fetch('/position?index='+position,{cache:'no-store'}).catch(()=>{});
+}
+function showMissing() {
+  $('missing').textContent=navigator.onLine===false?'Not available offline':'Picture unavailable';
+  $('missing').hidden=false;
 }
 function go(n) { if(ready && n>=0 && n<items.length && n!==position){position=n;paint();} }
 function geometry() {
@@ -477,6 +481,7 @@ $('continueViewing').onclick=continueViewing;
 $('newSet').onclick=startNewSet;
 $('addMore').onclick=()=>{location.href='/pick';};
 $('open').onclick=()=>{ if(android) location.href='/pick'; else $('files').click(); };
+$('openAlbum').onclick=()=>loadAlbum($('url').value);
 $('files').onchange=e=>chooseSet(classify([...e.target.files].filter(f=>/^(image|video)\//i.test(f.type)).map(file=>({file,name:file.name,mime:file.type}))));
 function showPreparing(total) {
   show('review');
@@ -494,9 +499,8 @@ async function init() {
     return;
   }
   $('intro').textContent='Show a child only the photos and videos you pick.';
-  $('shareTip').hidden=$('linkIntro').hidden=false;
-  $('linkBox').hidden=false;
-  $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
+  $('shareTip').hidden=$('album').hidden=false;
+  $('note').textContent='Glimpse keeps a list of what you choose, never copies of your photos.';
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();

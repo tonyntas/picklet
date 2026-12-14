@@ -110,6 +110,12 @@ async function run() {
     $('visitOnly').textContent==='2 shared items will need sharing again next time','Shared items are flagged as this visit only');
   showCollection({media:[],position:0,visitOnly:0,shared:0},false);
   check(!$('home').hidden && $('continue').hidden,'Empty set hides continue');
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});
+  imageURL=()=>'data:image/png;base64,AAAA';
+  direct([{id:'offline',local:0}]);
+  await new Promise(resolve=>$('frame').firstChild.addEventListener('error',resolve,{once:true}));
+  check(!$('missing').hidden && $('missing').textContent==='Not available offline','Offline picture explains why');
+  delete navigator.onLine;home();
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }

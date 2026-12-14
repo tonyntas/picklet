@@ -83,7 +83,11 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2.5s}}
 .tip{display:flex;flex-direction:column;gap:4px;text-align:left;background:#e6eddf;color:#195246;border-radius:17px;padding:14px 16px;margin:0 0 18px;font-size:14px;line-height:1.5}
 .tip strong{font-size:15px}
-#linkIntro{margin:0 0 12px;font-size:15px}
+#album{text-align:left;margin:4px 0 16px;border:1px solid #d7ddd2;border-radius:17px;padding:4px 16px}
+#album summary{cursor:pointer;font-weight:650;padding:12px 0;list-style-position:inside}
+#album p{margin:4px 0 12px;font-size:15px}#album small{margin:10px 0 12px}
+#album .online{color:#a0521f}
+#openAlbum{background:var(--pine);color:#fff;border-radius:14px}
 .resume{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
 .resume #newSet,#addMore,#open:not(.primary){background:#e6eddf;color:#195246;min-height:52px}
 #addMore{margin-top:13px}

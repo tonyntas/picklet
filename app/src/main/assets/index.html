@@ -25,19 +25,25 @@
 <h1 id="headline">Just the photos<br>you choose.</h1>
 <p id="intro">Show a child only the photos and videos you pick.</p>
 <div id="continue" class="resume" hidden><button class="primary" id="continueViewing"></button><button id="newSet">Start a new set</button></div>
-<div id="shareTip" class="tip" hidden><strong>Share straight from your gallery</strong><span>In Google Photos or your gallery app, select photos or videos, tap <b>Share</b> and choose <b>Glimpse</b>. Android allows up to about 285 items in one share.</span></div>
-<p id="linkIntro" hidden>Or open a whole shared album from its link.</p>
-<div id="linkBox" hidden><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link"></div>
 <button class="primary" id="open"><svg><use href="#photoIcon"/></svg><span id="openLabel">Choose photos and videos</span></button>
 <input type="file" accept="image/*,video/*" id="files" multiple hidden>
+<div id="shareTip" class="tip" hidden><strong>Glimpse remembers what you choose</strong><span>Photos and videos picked here are still there next time, ready to continue. You can also select items in Google Photos, tap <b>Share</b> and choose <b>Glimpse</b>, up to about 285 at once, but shared items last for this visit only.</span></div>
+<details id="album" hidden><summary>Shared album link · <span class="online">Needs an internet connection</span></summary>
+<p>Open a Google Photos shared album. Every photo loads from Google while viewing, and viewing pauses if the connection drops.</p>
+<input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link">
+<button id="openAlbum">Open shared album</button>
+<small>Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.</small>
+</details>
 <small id="note"></small>
 </section>
 <section id="guide" hidden>
 <h2>For parents</h2>
-<h3>Share photos and videos</h3>
-<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Photos from a stack appear as ordinary pictures. Android allows up to about 285 items in one share, so split larger selections or use a shared album link.</p>
-<h3>Share a whole album</h3>
-<p>In Google Photos, open a dedicated album and turn off Collaborate. Create a link and share or paste it into Glimpse on Android. Anyone with the link can see the album. This experimental reader may stop working if Google changes its pages.</p>
+<h3>Choose photos and videos</h3>
+<p>Tap Choose photos and videos and pick from your phone. Glimpse remembers the set and the last picture viewed, so next time you can continue straight away. Use Add more to pick another batch. Glimpse keeps only a list of what you chose, never copies. Photos stored only in Google's cloud still need a connection to load.</p>
+<h3>Share from Google Photos</h3>
+<p>Open an album or a person in Google Photos, select pictures or videos and tap Share → Glimpse. Android allows up to about 285 items in one share. Shared items join the current set for this visit only and need sharing again after Glimpse closes.</p>
+<h3>Shared album link (needs internet)</h3>
+<p>Open a dedicated album in Google Photos, turn off Collaborate, create a link and paste it under Shared album link. Anyone with the link can see the album. Every photo loads from Google, so this does not work offline, and this experimental reader may stop working if Google changes its pages.</p>
 <h3>Before handing over</h3>
 <p>Check the pictures first. Face matching can include mistakes. Pin Glimpse using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
 <button class="primary" id="done">Got it</button></section>
