@@ -24,11 +24,12 @@
 <section id="home">
 <h1 id="headline">Just the photos<br>you choose.</h1>
 <p id="intro">Show a child only the photos and videos you pick.</p>
-<div id="continue" class="resume" hidden><button class="primary" id="continueViewing"></button><button id="newSet">Start a new set</button></div>
+<div id="continue" hidden><button class="primary" id="continueViewing"></button></div>
 <button class="primary" id="open"><svg><use href="#photoIcon"/></svg><span id="openLabel">Choose photos and videos</span></button>
+<button id="newSet" class="quiet" hidden>Start a new set</button>
 <input type="file" accept="image/*,video/*" id="files" multiple hidden>
 <div id="shareTip" class="tip" hidden><strong>Glimpse remembers what you choose</strong><span>Photos and videos picked here are still there next time, ready to continue. You can also select items in Google Photos, tap <b>Share</b> and choose <b>Glimpse</b>, up to about 285 at once, but shared items last for this visit only.</span></div>
-<details id="album" hidden><summary>Shared album link · <span class="online">Needs an internet connection</span></summary>
+<details id="album" hidden><summary><span>Shared album link</span><span class="online">Needs an internet connection</span></summary>
 <p>Open a Google Photos shared album. Every photo loads from Google while viewing, and viewing pauses if the connection drops.</p>
 <input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link">
 <button id="openAlbum">Open shared album</button>
@@ -60,7 +61,7 @@
 <button class="primary" id="start">Start viewing</button>
 <button id="addMore" hidden>Add more</button>
 <button id="refresh">Check for changes</button>
-<button id="cancel">Cancel</button>
+<button id="cancel" class="quiet">Cancel</button>
 </section>
 <p role="alert" id="notice" hidden></p>
 </main>

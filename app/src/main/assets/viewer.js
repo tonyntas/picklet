@@ -179,7 +179,8 @@ const itemCount=n=>count(n)+' item'+(n===1?'':'s');
 function home() { clear();show('home');renderResume(); }
 function renderResume() {
   const hasSet=savedSet.length>0;
-  $('continue').hidden=!hasSet;
+  $('continue').hidden=$('newSet').hidden=!hasSet;
+  $('openLabel').textContent=hasSet?'Add photos and videos':'Choose photos and videos';
   resetNewSet();
   if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
   $('open').classList.toggle('primary',!hasSet);
