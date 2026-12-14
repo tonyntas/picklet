@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' blob: data:; connect-src 'self'; media-src blob:; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Glimpse • Photo viewer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 44 44"><rect width="44" height="44" rx="13" fill="#164f44"/><circle cx="28" cy="13.4" r="6.4" fill="#ffd46a"/><path d="M5 29Q15 8 29 33L20 36H10Q5 36 5 29" fill="#a7e2bb"/><path d="M11 36Q26 20 39 24V29Q39 36 33 36Z" fill="#fffdf6"/></symbol>
+<symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+<symbol id="gridIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="2" y="2" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="2" width="8.5" height="8.5" rx="2"/><rect x="2" y="13.5" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="13.5" width="8.5" height="8.5" rx="2"/></symbol>
+<symbol id="photoIcon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="16" cy="9" r="2"/><path d="m3 17 6-6 10 10"/></symbol>
+<symbol id="play" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4Q6 1 9 3L21 11Q23 12 21 13L9 21Q6 23 6 20Z"/></symbol>
+</defs></svg>
+<main id="landing">
+<header><div class="brand"><svg><use href="#mark"/></svg>Glimpse</div><button id="help" aria-label="How to use Glimpse">?</button></header>
+<section id="home">
+<div class="art" aria-hidden="true"><div><img alt=""></div><div><img alt=""></div><div><img alt=""></div>
+<svg viewBox="0 0 340 200"><path fill="#efa141" d="M31 44 Q31 26 16 25Q31 24 31 7Q32 24 46 25Q32 26 31 44"/><path stroke="#29775f" stroke-width="4" d="M297 30l7-11m1 19 15-4m-32-8-2-12"/><circle cx="74" cy="189" r="4" fill="#ffb498"/></svg></div>
+<h1 id="headline">Just the photos<br>you choose.</h1>
+<p id="intro">Open a shared album or try a sample.</p>
+<div id="linkBox" hidden><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link"></div>
+<button class="primary" id="open"><svg><use href="#photoIcon"/></svg><span id="openLabel">Choose photos and videos</span></button>
+<input type="file" accept="image/*,video/*" id="files" multiple hidden>
+<button id="demo"><svg><use href="#play"/></svg>Try 5,000 sample pictures</button>
+<small id="note"></small>
+</section>
+<section id="guide" hidden>
+<h2>For parents</h2>
+<h3>Share photos and videos</h3>
+<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Choose Includes photo stacks when offered, then View as one stack. Large selections may be limited by Google Photos.</p>
+<h3>Share a whole album</h3>
+<p>In Google Photos, open a dedicated album and turn off Collaborate. Create a link and share or paste it into Glimpse on Android. Anyone with the link can see the album. This experimental reader may stop working if Google changes its pages.</p>
+<h3>Before handing over</h3>
+<p>Check the pictures first. Face matching can include mistakes. Pin Glimpse using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
+<button class="primary" id="done">Got it</button></section>
+<section id="review" hidden>
+<div id="samples"></div>
+<h2 id="total"></h2><p id="details"></p>
+<button class="primary" id="start">Start viewing</button>
+<button hidden id="stackStart">View as one stack</button>
+<button id="refresh">Check for changes</button>
+<button id="cancel">Cancel</button>
+</section>
+<p role="alert" id="notice" hidden></p>
+</main>
+<main id="reader" hidden>
+<div id="stage" aria-label="Swipe to browse, double tap to zoom"><div id="frame"></div><p id="missing" hidden>Picture unavailable</p></div>
+<div id="tiles" hidden><div id="rail"></div></div>
+<div class="bar top">
+<button class="round" id="exit" title="Hold for two seconds to end viewing" aria-label="Hold for two seconds to end viewing"><svg><use href="#lock"/></svg></button>
+<span id="index" aria-live="polite"></span>
+<button class="round" id="toggle" aria-label="All pictures"><svg><use id="viewIcon" href="#gridIcon"/></svg></button>
+</div>
+<div id="bottom" class="bar">
+<button id="prev" class="round" aria-label="Previous picture"><svg><use href="#left"/></svg></button>
+<input type="range" min="1" value="1" id="seek" aria-label="Picture number">
+<button id="next" class="round" aria-label="Next picture"><svg><use href="#right"/></svg></button>
+</div>
+<button hidden id="playClip">Play</button><div id="strip" hidden></div>
+<video id="movie" playsinline controls controlslist="nodownload noremoteplayback nofullscreen" disablepictureinpicture hidden></video>
+<button id="movieClose" hidden>Done</button>
+<p id="hint" hidden></p>
+</main>
+<script src="album.js"></script><script src="viewer.js"></script>
+</body></html>
