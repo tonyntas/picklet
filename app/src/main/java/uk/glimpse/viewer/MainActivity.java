@@ -10,6 +10,7 @@ import android.content.*;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.*;
+import android.util.Log;
 import android.view.*;
 import android.webkit.*;
 import org.json.JSONObject;
@@ -21,15 +22,28 @@ import java.util.concurrent.Semaphore;
 /** This WebView renders bundled assets only. No JS interface, external navigation or remote HTML. */
 public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net", ROOT="https://"+HOST+"/";
+    private static final String TAG="Glimpse", PREFERENCES="settings", AUTOPLAY="autoplay";
+    private static final String NO_CLIP="";
     private ExoPlayer player;
     private android.widget.FrameLayout movie;
+    private String currentClip=NO_CLIP;
+    private int safeTop, safeRight, safeBottom, safeLeft;
     private void closeMovie() {
         if(movie!=null) {
             ((ViewGroup)movie.getParent()).removeView(movie);
             movie=null;
         }
         if(player!=null) {player.release();player=null;}
+        if(!currentClip.isEmpty()) {
+            String closed=currentClip;
+            currentClip=NO_CLIP;
+            if(web!=null) web.evaluateJavascript("typeof clipClosed==='function' && clipClosed("+JSONObject.quote(closed)+")",null);
+        }
     }
+    private void stopClip(String clip) {
+        if(clip==null || clip.equals(currentClip)) closeMovie();
+    }
+    /** Motion clips sit over the still without controls so swipes still reach the viewer underneath. */
     private void play(Uri request) {
         closeMovie();
         try {
@@ -41,17 +55,28 @@ public final class MainActivity extends Activity {
                 PhotosHttp.check(base,true);
                 media=Uri.parse(base+"=dv");
             }
+            boolean motion="motion".equals(request.getQueryParameter("mode"));
+            String clip=request.getQueryParameter("clip");
+            currentClip=clip==null?NO_CLIP:clip;
             movie=new android.widget.FrameLayout(this);
-            movie.setBackgroundColor(Color.BLACK);
-            movie.setClickable(true);
             PlayerView controls=new PlayerView(this);
             controls.setShowNextButton(false);
             controls.setShowPreviousButton(false);
-            movie.addView(controls);
-            android.widget.Button close=new android.widget.Button(this);
-            close.setText("Done");
-            close.setOnClickListener(v->closeMovie());
-            movie.addView(close,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+            if(motion) {
+                controls.setUseController(false);
+                controls.setShutterBackgroundColor(Color.TRANSPARENT);
+                controls.setClickable(false);
+                movie.addView(controls);
+            } else {
+                movie.setBackgroundColor(Color.BLACK);
+                movie.setClickable(true);
+                movie.addView(controls);
+                android.widget.Button close=new android.widget.Button(this);
+                close.setText("Done");
+                close.setOnClickListener(v->closeMovie());
+                movie.addView(close,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+                movie.setPadding(safeLeft,safeTop,safeRight,safeBottom);
+            }
             ((ViewGroup)web.getParent()).addView(movie);
             player=new ExoPlayer.Builder(this).build();
             controls.setPlayer(player);
@@ -80,6 +105,11 @@ public final class MainActivity extends Activity {
         super.onCreate(null);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        }
         try { accept(getIntent()); }
         catch(Exception ex) { initial="{\"error\":true}"; files.clear(); }
         setIntent(new Intent());
@@ -99,6 +129,7 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(false);
         CookieManager.getInstance().setAcceptCookie(false);
         web.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view, String url) { publishSafeArea(); }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.getUrl().toString().equals(ROOT+"finish")) requestExit();
                 if (r.isForMainFrame() && r.getUrl().toString().startsWith(ROOT+"play?")) play(r.getUrl());
@@ -113,27 +144,62 @@ public final class MainActivity extends Activity {
                 } catch (PhotosHttp.Refused e) {
                     return failure(403);
                 } catch (Exception e) {
+                    Log.w(TAG,"Could not serve "+r.getUrl().getPath()+": "+e.getClass().getSimpleName());
                     return failure(503);
                 }
             }
         });
-        FrameLayoutCompat frame=new FrameLayoutCompat(this);
+        android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+        frame.setBackgroundColor(Color.BLACK);
         frame.addView(web);
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) frame.setOnApplyWindowInsetsListener((view,insets)->{
+            Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            safeTop=safe.top;safeRight=safe.right;safeBottom=safe.bottom;safeLeft=safe.left;
+            if(movie!=null && movie.isClickable()) movie.setPadding(safeLeft,safeTop,safeRight,safeBottom);
+            publishSafeArea();
+            return insets;
+        });
         setContentView(frame);
-        web.loadUrl(ROOT+"index.html");
+        loadViewer();
     }
 
-    private static class FrameLayoutCompat extends android.widget.FrameLayout {
-        FrameLayoutCompat(Context context) {
-            super(context);
-            setBackgroundColor(0xff112f2d);
-            if (Build.VERSION.SDK_INT>=35) setOnApplyWindowInsetsListener((v,i)->{
-                Insets in=i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(in.left,in.top,in.right,in.bottom);
-                return i;
-            });
+    private void loadViewer() {
+        Uri.Builder address=Uri.parse(ROOT+"index.html").buildUpon().appendQueryParameter("version",versionName());
+        if(!files.isEmpty()) address.appendQueryParameter("shared",String.valueOf(files.size()));
+        web.loadUrl(address.build().toString());
+    }
+
+    /** Photos draw behind the system bars, so the page needs the obscured edges to keep controls reachable. */
+    private void publishSafeArea() {
+        if(web==null) return;
+        float density=getResources().getDisplayMetrics().density;
+        web.evaluateJavascript("typeof setSafeArea==='function' && setSafeArea("+
+                safeTop/density+","+safeRight/density+","+safeBottom/density+","+safeLeft/density+")",null);
+    }
+
+    private void showSystemBars(boolean visible) {
+        if (Build.VERSION.SDK_INT<Build.VERSION_CODES.R) return;
+        WindowInsetsController controller=getWindow().getInsetsController();
+        if(controller==null) return;
+        if(visible) controller.show(WindowInsets.Type.systemBars());
+        else {
+            controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            controller.hide(WindowInsets.Type.systemBars());
         }
     }
+
+    private SharedPreferences preferences() {
+        return getSharedPreferences(PREFERENCES,MODE_PRIVATE);
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
+    }
+
     // Do not let a new share change the active collection from under a child.
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -148,7 +214,7 @@ public final class MainActivity extends Activity {
             files.clear();
             try { accept(intent); }
             catch (Exception ignored) { initial="{\"error\":true}"; files.clear(); }
-            web.reload();
+            loadViewer();
         });
     }
     @Override protected void onResume() {
@@ -227,8 +293,20 @@ public final class MainActivity extends Activity {
             return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
         }
         if ("/stop".equals(path)) {
-            runOnUiThread(this::closeMovie);
+            String clip=u.getQueryParameter("clip");
+            runOnUiThread(()->stopClip(clip));
             return bytes("text/plain",new byte[0]);
+        }
+        if ("/system-bars".equals(path)) {
+            boolean visible=!"0".equals(u.getQueryParameter("visible"));
+            runOnUiThread(()->showSystemBars(visible));
+            return bytes("text/plain",new byte[0]);
+        }
+        if ("/preferences".equals(path)) {
+            String autoplay=u.getQueryParameter(AUTOPLAY);
+            if(autoplay!=null) preferences().edit().putBoolean(AUTOPLAY,"1".equals(autoplay)).apply();
+            String json=new JSONObject().put(AUTOPLAY,preferences().getBoolean(AUTOPLAY,true)).toString();
+            return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
         }
         if ("/motion".equals(path)) {
             Uri file=files.get(Integer.parseInt(u.getQueryParameter("index")));

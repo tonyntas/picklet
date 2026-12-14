@@ -9,12 +9,44 @@ let items=[],position=0,grid=false,session=0,controller,source,ready=false,readi
 let complete=false,busy=false,lastCheck=0,watcher,tipTimer,holdTimer,drawTimer;
 let pointers=new Map(), zoom=1,x=0,y=0,startPoint,pinch,lastTap=null;
 const cache=new Map();
+const launch=new URLSearchParams(location.search);
+const appVersion=launch.get('version');
+if(appVersion) $('version').textContent='v'+appVersion;
+let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home';
+function setSafeArea(top,right,bottom,left) {
+  const style=document.documentElement.style;
+  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
+  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
+}
+function showSystemBars(visible) {
+  if(android) fetch('/system-bars?visible='+(visible?'1':'0')).catch(()=>{});
+}
 function show(panel) {
+  currentPanel=panel;
   $('landing').hidden=panel==='reader';
   $('reader').hidden=panel!=='reader';
-  for(const name of ['home','guide','review']) $(name).hidden=name!==panel;
+  for(const name of ['home','guide','review','settings']) $(name).hidden=name!==panel;
   $('help').hidden=panel!=='home';
+  $('settingsButton').hidden=!android || (panel!=='home' && panel!=='review');
+  showSystemBars(panel!=='reader');
   say('');window.scrollTo(0,0);
+}
+function openSettings() {
+  panelBeforeSettings=currentPanel;
+  $('autoplay').checked=autoplay;
+  show('settings');
+}
+$('settingsButton').onclick=openSettings;
+$('settingsDone').onclick=()=>show(panelBeforeSettings);
+$('autoplay').onchange=e=>{
+  autoplay=e.target.checked;
+  fetch('/preferences?autoplay='+(autoplay?'1':'0'),{cache:'no-store'}).catch(()=>{});
+};
+async function loadPreferences() {
+  try {
+    const preferences=await (await fetch('/preferences',{cache:'no-store'})).json();
+    autoplay=preferences.autoplay===true;
+  } catch { autoplay=false; }
 }
 function tip(s) {
   clearTimeout(tipTimer);
@@ -84,7 +116,17 @@ function chooseSet(list){
   $('stackStart').hidden=false;
   $('details').textContent='Browse separately or keep this whole selection together as one stack.';
 }
+function clipClosed(clip) {
+  if(activeClip===clip) activeClip=null;
+}
+// Each native clip carries an id so a late stop request cannot close the clip that replaced it.
+function stopNativeClip() {
+  if(activeClip===null) return;
+  fetch('/stop?clip='+encodeURIComponent(activeClip)).catch(()=>{});
+  activeClip=null;
+}
 function closeVideo() {
+  stopNativeClip();
   const player=$('movie');
   if(!player.hidden) {
     player.pause();player.removeAttribute('src');player.load();
@@ -110,6 +152,7 @@ function mediaControls(){
   if(item.video || item.paired || item.motion) {
     $('playClip').textContent=item.video?'▶  Play video':item.paired?'▶  Paired clip':'▶  Motion';
     $('playClip').hidden=false;
+    autoplayCurrent(item);
   } else if(android && item.local!=null && !item.checked){
     item.checked=true;
     fetch('/motion?index='+item.local).then(r=>r.text()).then(t=>{
@@ -118,17 +161,28 @@ function mediaControls(){
     }).catch(()=>{});
   }
 }
-$('playClip').onclick=()=>{
+function autoplayCurrent(item) {
+  if(!android || !autoplay || !ready || grid || autoplayed===item || items[position]!==item) return;
+  autoplayed=item;
+  playCurrent();
+}
+function playCurrent() {
   const item=items[position],clip=item.paired||item;
   if(android) {
-    location.href='/play?'+new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
+    stopNativeClip();
+    activeClip=String(++clipCount);
+    const request=new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
+    request.set('mode',item.video?'video':'motion');
+    request.set('clip',activeClip);
+    location.href='/play?'+request;
     return;
   }
   const player=$('movie');
   player.hidden=false;$('movieClose').hidden=false;
   player.src=imageURL(clip);
   player.play().catch(()=>{closeVideo();tip('Video format unavailable in this browser');});
-};
+}
+$('playClip').onclick=playCurrent;
 $('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
 $('stackStart').onclick=()=>{stack=true;begin();};
 function detail(){
@@ -150,8 +204,8 @@ function clearImages() {
   for (const item of items) if(item.objectUrl) URL.revokeObjectURL(item.objectUrl);
 }
 function clear() {
-  closeVideo();stack=false;detailImage=null;
-  $('stackStart').hidden=$('strip').hidden=$('playClip').hidden=true;
+  closeVideo();stack=false;detailImage=null;autoplayed=null;
+  $('stackStart').hidden=$('strip').hidden=$('playClip').hidden=$('preparing').hidden=true;
   $('strip').replaceChildren();
   session++;
   controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
@@ -195,9 +249,19 @@ function updateReview() {
     'More photos are loading. You can start now or wait for the whole album.';
   $('start').disabled=!items.length;
   $('refresh').hidden=!complete||!source;
-  if(!$('samples').childElementCount) for(const item of items.slice(0,3)){
-    const img=new Image();img.alt='';if(item.video){ const label=document.createElement('span'); label.textContent='▶ Video'; $('samples').append(label); }else{img.src=imageURL(item,true);$('samples').append(img);}
-  }
+  $('preparing').hidden=true;
+  if(!$('samples').childElementCount) for(const item of items.slice(0,3)) $('samples').append(sample(item));
+}
+function videoLabel() {
+  const label=document.createElement('span');label.textContent='▶ Video';
+  return label;
+}
+function sample(item) {
+  if(item.video && item.file) return videoLabel();
+  const img=new Image();img.alt='';
+  if(item.video) img.onerror=()=>img.replaceWith(videoLabel());
+  img.src=imageURL(item,true);
+  return img;
 }
 async function loadAlbum(input) {
   const before=items.map(item=>item.id);
@@ -274,7 +338,7 @@ function transform() {
   img.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
 }
 function paint() {
-  detailImage=null;closeVideo();
+  detailImage=null;closeVideo();autoplayed=null;
   zoom=1;x=y=0;counter();mediaControls();
   for (const [key,img] of cache) if(Math.abs(key-position)>1) {
     img.removeAttribute('src');cache.delete(key);
@@ -330,7 +394,7 @@ function renderGrid() {
 }
 function toggleGrid(){
   if(!ready)return;
-  grid=!grid;if(grid){$('playClip').hidden=$('strip').hidden=true;detailImage=null;}$('reader').classList.remove('clean');$('tiles').hidden=!grid;$('stage').hidden=grid;$('bottom').hidden=grid;
+  grid=!grid;if(grid){closeVideo();$('playClip').hidden=$('strip').hidden=true;detailImage=null;}$('reader').classList.remove('clean');$('tiles').hidden=!grid;$('stage').hidden=grid;$('bottom').hidden=grid;
   $('viewIcon').setAttribute('href',grid?'#photoIcon':'#gridIcon');
   $('toggle').setAttribute('aria-label',grid?'Back to picture':'All pictures');
   if(grid) {
@@ -405,6 +469,13 @@ $('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=begin;
 $('open').onclick=()=>android?loadAlbum($('url').value):$('files').click();
 $('files').onchange=e=>chooseSet(classify([...e.target.files].filter(f=>/^(image|video)\//i.test(f.type)).map(file=>({file,name:file.name,mime:file.type}))));
+function showPreparing(total) {
+  show('review');
+  $('preparing').hidden=false;
+  $('total').textContent='Preparing '+count(total)+' item'+(total===1?'':'s')+'…';
+  $('details').textContent='Reading your selection. Large selections can take a moment.';
+  $('start').disabled=true;$('refresh').hidden=true;
+}
 async function init() {
   if(!android) {
     $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device or try 5,000 sample landscapes. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
@@ -416,6 +487,9 @@ async function init() {
   $('intro').textContent='Share photos or videos from Google Photos or open a shared album below.';
   $('linkBox').hidden=false;$('openLabel').textContent='Open shared album';
   $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
+  const shared=Number(launch.get('shared'));
+  if(shared>0) showPreparing(shared);
+  await loadPreferences();
   try {
     const data=await (await fetch('/init',{cache:'no-store'})).json();
     if(data.error)throw Error('FORMAT');

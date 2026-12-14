@@ -16,10 +16,11 @@
 <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
 <symbol id="gridIcon" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="2" y="2" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="2" width="8.5" height="8.5" rx="2"/><rect x="2" y="13.5" width="8.5" height="8.5" rx="2"/><rect x="13.5" y="13.5" width="8.5" height="8.5" rx="2"/></symbol>
 <symbol id="photoIcon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4"/><circle cx="16" cy="9" r="2"/><path d="m3 17 6-6 10 10"/></symbol>
+<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
 <symbol id="play" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4Q6 1 9 3L21 11Q23 12 21 13L9 21Q6 23 6 20Z"/></symbol>
 </defs></svg>
 <main id="landing">
-<header><div class="brand"><svg><use href="#mark"/></svg>Glimpse</div><button id="help" aria-label="How to use Glimpse">?</button></header>
+<header><div class="brand"><svg><use href="#mark"/></svg>Glimpse<span id="version"></span></div><div class="actions"><button id="settingsButton" class="headerButton" aria-label="Settings" hidden><svg><use href="#gear"/></svg></button><button id="help" class="headerButton" aria-label="How to use Glimpse">?</button></div></header>
 <section id="home">
 <div class="art" aria-hidden="true"><div><img alt=""></div><div><img alt=""></div><div><img alt=""></div>
 <svg viewBox="0 0 340 200"><path fill="#efa141" d="M31 44 Q31 26 16 25Q31 24 31 7Q32 24 46 25Q32 26 31 44"/><path stroke="#29775f" stroke-width="4" d="M297 30l7-11m1 19 15-4m-32-8-2-12"/><circle cx="74" cy="189" r="4" fill="#ffb498"/></svg></div>
@@ -40,7 +41,13 @@
 <h3>Before handing over</h3>
 <p>Check the pictures first. Face matching can include mistakes. Pin Glimpse using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
 <button class="primary" id="done">Got it</button></section>
+<section id="settings" hidden>
+<h2>Settings</h2>
+<label class="setting"><span><strong>Auto-play</strong><small>Play videos and motion photos as soon as they appear</small></span><input type="checkbox" id="autoplay" role="switch"></label>
+<button class="primary" id="settingsDone">Done</button>
+</section>
 <section id="review" hidden>
+<div id="preparing" class="spinner" role="progressbar" aria-label="Preparing selection" hidden></div>
 <div id="samples"></div>
 <h2 id="total"></h2><p id="details"></p>
 <button class="primary" id="start">Start viewing</button>
