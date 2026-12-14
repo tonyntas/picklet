@@ -14,7 +14,7 @@ A small, read-only Android photo viewer for handing a phone to a child. Open dir
 
 ## Try it
 
-Open the accompanying Glimpse-Preview.html in a browser. Choose pictures from your device, or try the generated collection of 5,000 landscapes. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the yellow grid to jump to any picture. Hold the padlock for two seconds to leave. The browser version is an offline preview with no Android share sheet, pinning or live Google Photos access.
+Open the accompanying Glimpse-Preview.html in a browser. Choose pictures from your device. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the yellow grid to jump to any picture. Hold the padlock for two seconds to leave. The browser version is an offline preview with no Android share sheet, pinning or live Google Photos access.
 
 ## Build the Android app
 

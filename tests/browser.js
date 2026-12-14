@@ -1,11 +1,36 @@
 // These tests exercise the actual DOM, decoder and event handlers. No network.
+// Generated landscapes give the viewer real image data without any files.
+function scene(i) {
+  const palettes=[['#86c6cc','#fff1c7','#fff6b0','#719f91','#376e61','#134a45'],
+    ['#ffb997','#ffebbc','#ffef9b','#c58166','#9a554a','#563b49'],
+    ['#9bbcd3','#f3d6c9','#fff5d9','#8b85a0','#465b80','#18394d'],
+    ['#ffc781','#fff2c4','#fff2b9','#a6a769','#527956','#214c45']];
+  const [sky,light,sun,far,mid,near]=palettes[i%4], shift=Math.sin(i*2.6)*64;
+  const cx=410+shift*2.9, cy=185+Math.cos(i)*65;
+  let trees='';
+  for(let n=0;n<16;n++) {
+    let px=(n<8?n*37:800-(n-8)*34), py=500+Math.sin(n)*25, h=95+Math.cos(n*3.8+i)*45;
+    trees+='<path fill="'+near+'" d="M'+px+' '+(py-h)+'l-37 '+h+'h74Z"/>';
+  }
+  const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1200" height="900">'+
+   '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient></defs>'+
+   '<rect width="800" height="600" fill="url(#sky)"/><circle cx="'+cx+'" cy="'+cy+'" r="84" fill="'+sun+'"/>'+
+   '<path d="M0 340L144 173L300 336L'+(502+shift)+' 208L640 314L800 217V450H0" fill="'+far+'"/>'+
+   '<path d="M0 250Q200 '+(256+shift)+' 421 387Q600 315 800 330V440H0" fill="'+mid+'"/>'+
+   '<path d="M0 398H800V600H0" fill="'+sky+'"/><path d="M0 396H800L423 410L555 421L239 437L481 416Z" fill="'+light+'"/>'+
+   '<path d="M0 458Q160 427 396 540Q581 '+(485+shift)+' 800 440V600H0" fill="'+near+'"/>'+trees+
+   '<path transform="translate('+shift+' 0)" d="M197 140q18 -1 24 9q6 -10 24 -11M235 105q12 0 17 7q6 -8 16 -9M278 132q10 -2 13 5q4 -6 14 -7" fill="none" stroke="'+near+'" stroke-width="5" stroke-linecap="round"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector);
+}
+const productionImageURL=imageURL;
+imageURL=(item,tile)=>item.demo!=null?scene(item.demo):productionImageURL(item,tile);
 async function run() {
   const results=[];
   function check(ok,title) {
     if(!ok) throw Error(title);
     results.push('PASS  '+title);
   }
-  $('demo').click();
+  direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
   $('next').click();check(position===1, 'Next');

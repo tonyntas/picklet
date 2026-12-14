@@ -21,16 +21,15 @@ header,.brand{display:flex;align-items:center;justify-content:space-between}
 .brand{font-size:25px;letter-spacing:-1px;font-weight:780;gap:10px}.brand svg{height:39px;width:39px;stroke:none}
 .headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid #ccd5c9}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:25px 0 15px;text-align:center}
-.art{position:relative;aspect-ratio:1.7;width:min(100%,39vh);margin:0 auto 24px}
-.art>div{position:absolute;top:18%;width:40%;height:77%;background:white;padding:2%;padding-bottom:5%;box-shadow:0 4px 10px #47382719,0 12px 25px #443a2220;border-radius:10px;transform:rotate(-14deg);left:7%}
-.art div:nth-child(2){left:54%;transform:rotate(14deg)}
-.art div:nth-child(3){left:28%;width:46%;top:6%;height:91%;transform:rotate(-4deg)}
-.art img{width:100%;height:100%;object-fit:cover;border-radius:5px}
-.art svg{position:absolute;top:0;left:0;width:100%;height:100%;stroke:none}
+
+
+
+
+
+
 h1,h2{font-size:clamp(34px,5.6vh,48px);line-height:1.06;letter-spacing:-.052em;font-weight:770}h2{font-size:32px}
 p{color:#566a62;font-size:16px;line-height:1.55;margin:15px 0 23px}
 section button{width:100%;border-radius:17px}button.primary{background:var(--pine);color:white;min-height:57px;font-size:17px;box-shadow:0 4px 0 #10362d}
-#demo{margin:16px 0 10px;background:#e6eddf;color:#195246;font-size:15px;min-height:52px}#demo svg{width:16px}
 #url{background:#fff;border-radius:14px;border:1px solid #c7cec1;padding:15px;width:100%;margin-bottom:12px}
 small{display:block;font-size:13px;line-height:1.5;color:#596860}
 #notice{background:#ffe4d8;color:#85391b;padding:16px;border-radius:12px;margin:0 auto}
@@ -56,22 +55,19 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 #rail{position:relative}#rail button{border-radius:10px;background:#1c3032;overflow:hidden;padding:0;position:absolute}
 #rail img{width:100%;height:100%;object-fit:cover}#rail span{position:absolute;bottom:5px;right:5px;background:#081919aa;font-size:12px;padding:3px 7px;border-radius:10px}
 #rail .active{outline:4px solid var(--gold);outline-offset:-4px}
-@media(max-height:720px){.art{width:min(73%,30vh);margin-bottom:14px}#landing{padding-top:12px}section{padding:12px 0}#intro{margin:9px 0 15px}}
-@media(max-height:460px) and (orientation:landscape){.art{display:none}h1{font-size:28px}#landing{padding:10px}#home{width:min(80%,540px)}h1 br{display:none}.bar{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}#intro{font-size:14px}#demo{margin:9px 0}}
+@media(max-height:720px){#landing{padding-top:calc(12px + var(--safe-top))}section{padding:12px 0}#intro{margin:9px 0 15px}}
+@media(max-height:460px) and (orientation:landscape){h1{font-size:28px}#landing{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}#home{width:min(80%,540px)}h1 br{display:none}.bar{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}#intro{font-size:14px}}
 /* Explicit dimensions also support the WebView supplied on older phones. */
 :root{font-family:"Avenir Next",Roboto,"Helvetica Neue",Arial,sans-serif}
-.art{height:min(190px,23vh)}
+
 .brand svg{margin-right:10px}
-#open svg,#demo svg{margin-right:10px}
-.brand,#demo,#open{gap:0}
+#open svg{margin-right:10px}
+.brand,#open{gap:0}
 #seek{margin:0 15px}
 #bottom{gap:0}
 #samples img{height:96px;margin:0 3px}
 #samples{gap:0}
 #missing{text-align:center;padding:0 24px}
-@media(max-height:720px){.art{height:17vh}}
-@media(max-width:355px){.art{height:45vw}}
-@media(min-height:940px){.art{height:208px}}
 @media(max-height:460px) and (orientation:landscape){#headline{display:none}}
 #seek{-webkit-appearance:none;appearance:none;background:transparent}
 #seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:50%;background:var(--gold);border:2px solid #0b1516}
@@ -98,6 +94,9 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 .spinner{width:44px;height:44px;margin:0 auto 22px;border-radius:50%;border:4px solid #d2dfd0;border-top-color:var(--pine);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2.5s}}
+.tip{display:flex;flex-direction:column;gap:4px;text-align:left;background:#e6eddf;color:#195246;border-radius:17px;padding:14px 16px;margin:0 0 18px;font-size:14px;line-height:1.5}
+.tip strong{font-size:15px}
+#linkIntro{margin:0 0 12px;font-size:15px}
 </style>
 </head>
 <body>
@@ -114,20 +113,19 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 <main id="landing">
 <header><div class="brand"><svg><use href="#mark"/></svg>Glimpse<span id="version"></span></div><div class="actions"><button id="settingsButton" class="headerButton" aria-label="Settings" hidden><svg><use href="#gear"/></svg></button><button id="help" class="headerButton" aria-label="How to use Glimpse">?</button></div></header>
 <section id="home">
-<div class="art" aria-hidden="true"><div><img alt=""></div><div><img alt=""></div><div><img alt=""></div>
-<svg viewBox="0 0 340 200"><path fill="#efa141" d="M31 44 Q31 26 16 25Q31 24 31 7Q32 24 46 25Q32 26 31 44"/><path stroke="#29775f" stroke-width="4" d="M297 30l7-11m1 19 15-4m-32-8-2-12"/><circle cx="74" cy="189" r="4" fill="#ffb498"/></svg></div>
 <h1 id="headline">Just the photos<br>you choose.</h1>
-<p id="intro">Open a shared album or try a sample.</p>
+<p id="intro">Show a child only the photos and videos you pick.</p>
+<div id="shareTip" class="tip" hidden><strong>Share straight from your gallery</strong><span>In Google Photos or your gallery app, select photos or videos, tap <b>Share</b> and choose <b>Glimpse</b>. Android allows up to about 285 items in one share.</span></div>
+<p id="linkIntro" hidden>Or open a whole shared album from its link.</p>
 <div id="linkBox" hidden><input type="url" id="url" autocomplete="off" spellcheck="false" placeholder="Paste Google Photos album link" aria-label="Google Photos shared album link"></div>
 <button class="primary" id="open"><svg><use href="#photoIcon"/></svg><span id="openLabel">Choose photos and videos</span></button>
 <input type="file" accept="image/*,video/*" id="files" multiple hidden>
-<button id="demo"><svg><use href="#play"/></svg>Try 5,000 sample pictures</button>
 <small id="note"></small>
 </section>
 <section id="guide" hidden>
 <h2>For parents</h2>
 <h3>Share photos and videos</h3>
-<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Choose Includes photo stacks when offered, then View as one stack. Large selections may be limited by Google Photos.</p>
+<p>In Google Photos, open an album or a person, select pictures or videos and tap Share → Glimpse. Choose Includes photo stacks when offered, then View as one stack. Android allows up to about 285 items in one share, so split larger selections or use a shared album link.</p>
 <h3>Share a whole album</h3>
 <p>In Google Photos, open a dedicated album and turn off Collaborate. Create a link and share or paste it into Glimpse on Android. Anyone with the link can see the album. This experimental reader may stop working if Google changes its pages.</p>
 <h3>Before handing over</h3>
@@ -342,32 +340,7 @@ function tip(s) {
   $('hint').textContent=s;$('hint').hidden=!s;
   if(s) tipTimer=setTimeout(()=>$('hint').hidden=true,2200);
 }
-// Hand-drawn vector sample scenes. Only mounted pictures have generated image data.
-function scene(i) {
-  const palettes=[['#86c6cc','#fff1c7','#fff6b0','#719f91','#376e61','#134a45'],
-    ['#ffb997','#ffebbc','#ffef9b','#c58166','#9a554a','#563b49'],
-    ['#9bbcd3','#f3d6c9','#fff5d9','#8b85a0','#465b80','#18394d'],
-    ['#ffc781','#fff2c4','#fff2b9','#a6a769','#527956','#214c45']];
-  const [sky,light,sun,far,mid,near]=palettes[i%4], shift=Math.sin(i*2.6)*64;
-  const cx=410+shift*2.9, cy=185+Math.cos(i)*65;
-  let trees='';
-  for(let n=0;n<16;n++) {
-    let px=(n<8?n*37:800-(n-8)*34), py=500+Math.sin(n)*25, h=95+Math.cos(n*3.8+i)*45;
-    trees+='<path fill="'+near+'" d="M'+px+' '+(py-h)+'l-37 '+h+'h74Z"/>';
-  }
-  const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1200" height="900">'+
-   '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient></defs>'+
-   '<rect width="800" height="600" fill="url(#sky)"/><circle cx="'+cx+'" cy="'+cy+'" r="84" fill="'+sun+'"/>'+
-   '<path d="M0 340L144 173L300 336L'+(502+shift)+' 208L640 314L800 217V450H0" fill="'+far+'"/>'+
-   '<path d="M0 250Q200 '+(256+shift)+' 421 387Q600 315 800 330V440H0" fill="'+mid+'"/>'+
-   '<path d="M0 398H800V600H0" fill="'+sky+'"/><path d="M0 396H800L423 410L555 421L239 437L481 416Z" fill="'+light+'"/>'+
-   '<path d="M0 458Q160 427 396 540Q581 '+(485+shift)+' 800 440V600H0" fill="'+near+'"/>'+trees+
-   '<path transform="translate('+shift+' 0)" d="M197 140q18 -1 24 9q6 -10 24 -11M235 105q12 0 17 7q6 -8 16 -9M278 132q10 -2 13 5q4 -6 14 -7" fill="none" stroke="'+near+'" stroke-width="5" stroke-linecap="round"/></svg>';
-  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector);
-}
-document.querySelectorAll('.art img').forEach((el,j)=>el.src=scene([1,2,0][j]));
 function imageURL(item,tile=false) {
-  if (item.demo!=null) return scene(item.demo);
   if (item.file) {
     if (!item.objectUrl) item.objectUrl=URL.createObjectURL(item.file);
     return item.objectUrl;
@@ -475,7 +448,7 @@ $('playClip').onclick=playCurrent;
 $('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
 $('stackStart').onclick=()=>{stack=true;begin();};
 function detail(){
-  if(!android || zoom<=1 || detailImage || !ready || items[position]?.video || items[position]?.demo!=null)return;
+  if(!android || zoom<=1 || detailImage || !ready || items[position]?.video)return;
   const item=items[position], full=new Image();
   detailImage=full;
   full.onload=()=>{
@@ -595,8 +568,11 @@ async function verify() {
   } catch(e) { if(sid===session) fail(e); }
   finally { if(sid===session) busy=false; }
 }
+// The WebView can drop decoded tiles while the screen is locked, so rebuild them on return.
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && Date.now()-lastCheck>15000) verify();
+  if(document.hidden) return;
+  if(grid) { $('rail').replaceChildren();renderGrid(); }
+  if(Date.now()-lastCheck>15000) verify();
 });
 function begin() {
   if(!items.length)return;
@@ -752,7 +728,6 @@ document.onkeydown=e=>{
   if(e.key==='Home')go(0);
   if(e.key==='End')go(items.length-1);
 };
-$('demo').onclick=()=>direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
 $('help').onclick=()=>show('guide');$('done').onclick=$('cancel').onclick=home;
 $('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=begin;
@@ -767,13 +742,14 @@ function showPreparing(total) {
 }
 async function init() {
   if(!android) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device or try 5,000 sample landscapes. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
     $('returnHome').onclick=home;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';
     return;
   }
-  $('intro').textContent='Share photos or videos from Google Photos or open a shared album below.';
+  $('intro').textContent='Show a child only the photos and videos you pick.';
+  $('shareTip').hidden=$('linkIntro').hidden=false;
   $('linkBox').hidden=false;$('openLabel').textContent='Open shared album';
   $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
   const shared=Number(launch.get('shared'));
@@ -821,13 +797,38 @@ function album(count) {
 module.exports={item,first,next,album,url:'https://photos.app.goo.gl/FakeAlbum_123'};
 
 // These tests exercise the actual DOM, decoder and event handlers. No network.
+// Generated landscapes give the viewer real image data without any files.
+function scene(i) {
+  const palettes=[['#86c6cc','#fff1c7','#fff6b0','#719f91','#376e61','#134a45'],
+    ['#ffb997','#ffebbc','#ffef9b','#c58166','#9a554a','#563b49'],
+    ['#9bbcd3','#f3d6c9','#fff5d9','#8b85a0','#465b80','#18394d'],
+    ['#ffc781','#fff2c4','#fff2b9','#a6a769','#527956','#214c45']];
+  const [sky,light,sun,far,mid,near]=palettes[i%4], shift=Math.sin(i*2.6)*64;
+  const cx=410+shift*2.9, cy=185+Math.cos(i)*65;
+  let trees='';
+  for(let n=0;n<16;n++) {
+    let px=(n<8?n*37:800-(n-8)*34), py=500+Math.sin(n)*25, h=95+Math.cos(n*3.8+i)*45;
+    trees+='<path fill="'+near+'" d="M'+px+' '+(py-h)+'l-37 '+h+'h74Z"/>';
+  }
+  const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1200" height="900">'+
+   '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient></defs>'+
+   '<rect width="800" height="600" fill="url(#sky)"/><circle cx="'+cx+'" cy="'+cy+'" r="84" fill="'+sun+'"/>'+
+   '<path d="M0 340L144 173L300 336L'+(502+shift)+' 208L640 314L800 217V450H0" fill="'+far+'"/>'+
+   '<path d="M0 250Q200 '+(256+shift)+' 421 387Q600 315 800 330V440H0" fill="'+mid+'"/>'+
+   '<path d="M0 398H800V600H0" fill="'+sky+'"/><path d="M0 396H800L423 410L555 421L239 437L481 416Z" fill="'+light+'"/>'+
+   '<path d="M0 458Q160 427 396 540Q581 '+(485+shift)+' 800 440V600H0" fill="'+near+'"/>'+trees+
+   '<path transform="translate('+shift+' 0)" d="M197 140q18 -1 24 9q6 -10 24 -11M235 105q12 0 17 7q6 -8 16 -9M278 132q10 -2 13 5q4 -6 14 -7" fill="none" stroke="'+near+'" stroke-width="5" stroke-linecap="round"/></svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector);
+}
+const productionImageURL=imageURL;
+imageURL=(item,tile)=>item.demo!=null?scene(item.demo):productionImageURL(item,tile);
 async function run() {
   const results=[];
   function check(ok,title) {
     if(!ok) throw Error(title);
     results.push('PASS  '+title);
   }
-  $('demo').click();
+  direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
   $('next').click();check(position===1, 'Next');

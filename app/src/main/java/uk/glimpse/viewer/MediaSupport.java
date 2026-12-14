@@ -77,20 +77,20 @@ final class MediaSupport {
     /** Tiles prefer the provider's ready-made thumbnail because decoding a 4K frame per tile is slow. */
     static Bitmap poster(Context context,Uri file,int side) throws IOException {
         if(side<=TILE_SIDE) {
-            Bitmap thumbnail=providerThumbnail(context,file,side);
+            Bitmap thumbnail=thumbnail(context,file,side);
             return thumbnail!=null?thumbnail:frame(context,file,side);
         }
         try {
             return frame(context,file,side);
         } catch(IOException|RuntimeException frameFailure) {
             Log.w(TAG,"Video frame unavailable, trying provider thumbnail: "+frameFailure.getClass().getSimpleName());
-            Bitmap thumbnail=providerThumbnail(context,file,side);
+            Bitmap thumbnail=thumbnail(context,file,side);
             if(thumbnail==null) throw new IOException("No poster available",frameFailure);
             return thumbnail;
         }
     }
 
-    private static Bitmap providerThumbnail(Context context,Uri file,int side) {
+    static Bitmap thumbnail(Context context,Uri file,int side) {
         if(Build.VERSION.SDK_INT<Build.VERSION_CODES.Q) return null;
         try {
             return context.getContentResolver().loadThumbnail(file,new Size(side,side),null);

@@ -53,32 +53,7 @@ function tip(s) {
   $('hint').textContent=s;$('hint').hidden=!s;
   if(s) tipTimer=setTimeout(()=>$('hint').hidden=true,2200);
 }
-// Hand-drawn vector sample scenes. Only mounted pictures have generated image data.
-function scene(i) {
-  const palettes=[['#86c6cc','#fff1c7','#fff6b0','#719f91','#376e61','#134a45'],
-    ['#ffb997','#ffebbc','#ffef9b','#c58166','#9a554a','#563b49'],
-    ['#9bbcd3','#f3d6c9','#fff5d9','#8b85a0','#465b80','#18394d'],
-    ['#ffc781','#fff2c4','#fff2b9','#a6a769','#527956','#214c45']];
-  const [sky,light,sun,far,mid,near]=palettes[i%4], shift=Math.sin(i*2.6)*64;
-  const cx=410+shift*2.9, cy=185+Math.cos(i)*65;
-  let trees='';
-  for(let n=0;n<16;n++) {
-    let px=(n<8?n*37:800-(n-8)*34), py=500+Math.sin(n)*25, h=95+Math.cos(n*3.8+i)*45;
-    trees+='<path fill="'+near+'" d="M'+px+' '+(py-h)+'l-37 '+h+'h74Z"/>';
-  }
-  const vector='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="1200" height="900">'+
-   '<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="'+sky+'"/><stop offset="1" stop-color="'+light+'"/></linearGradient></defs>'+
-   '<rect width="800" height="600" fill="url(#sky)"/><circle cx="'+cx+'" cy="'+cy+'" r="84" fill="'+sun+'"/>'+
-   '<path d="M0 340L144 173L300 336L'+(502+shift)+' 208L640 314L800 217V450H0" fill="'+far+'"/>'+
-   '<path d="M0 250Q200 '+(256+shift)+' 421 387Q600 315 800 330V440H0" fill="'+mid+'"/>'+
-   '<path d="M0 398H800V600H0" fill="'+sky+'"/><path d="M0 396H800L423 410L555 421L239 437L481 416Z" fill="'+light+'"/>'+
-   '<path d="M0 458Q160 427 396 540Q581 '+(485+shift)+' 800 440V600H0" fill="'+near+'"/>'+trees+
-   '<path transform="translate('+shift+' 0)" d="M197 140q18 -1 24 9q6 -10 24 -11M235 105q12 0 17 7q6 -8 16 -9M278 132q10 -2 13 5q4 -6 14 -7" fill="none" stroke="'+near+'" stroke-width="5" stroke-linecap="round"/></svg>';
-  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector);
-}
-document.querySelectorAll('.art img').forEach((el,j)=>el.src=scene([1,2,0][j]));
 function imageURL(item,tile=false) {
-  if (item.demo!=null) return scene(item.demo);
   if (item.file) {
     if (!item.objectUrl) item.objectUrl=URL.createObjectURL(item.file);
     return item.objectUrl;
@@ -186,7 +161,7 @@ $('playClip').onclick=playCurrent;
 $('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
 $('stackStart').onclick=()=>{stack=true;begin();};
 function detail(){
-  if(!android || zoom<=1 || detailImage || !ready || items[position]?.video || items[position]?.demo!=null)return;
+  if(!android || zoom<=1 || detailImage || !ready || items[position]?.video)return;
   const item=items[position], full=new Image();
   detailImage=full;
   full.onload=()=>{
@@ -306,8 +281,11 @@ async function verify() {
   } catch(e) { if(sid===session) fail(e); }
   finally { if(sid===session) busy=false; }
 }
+// The WebView can drop decoded tiles while the screen is locked, so rebuild them on return.
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && Date.now()-lastCheck>15000) verify();
+  if(document.hidden) return;
+  if(grid) { $('rail').replaceChildren();renderGrid(); }
+  if(Date.now()-lastCheck>15000) verify();
 });
 function begin() {
   if(!items.length)return;
@@ -463,7 +441,6 @@ document.onkeydown=e=>{
   if(e.key==='Home')go(0);
   if(e.key==='End')go(items.length-1);
 };
-$('demo').onclick=()=>direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
 $('help').onclick=()=>show('guide');$('done').onclick=$('cancel').onclick=home;
 $('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=begin;
@@ -478,13 +455,14 @@ function showPreparing(total) {
 }
 async function init() {
   if(!android) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device or try 5,000 sample landscapes. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
     $('returnHome').onclick=home;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';
     return;
   }
-  $('intro').textContent='Share photos or videos from Google Photos or open a shared album below.';
+  $('intro').textContent='Show a child only the photos and videos you pick.';
+  $('shareTip').hidden=$('linkIntro').hidden=false;
   $('linkBox').hidden=false;$('openLabel').textContent='Open shared album';
   $('note').textContent='Experimental · Anyone with the link can view the album. Turn off Collaborate before sharing.';
   const shared=Number(launch.get('shared'));

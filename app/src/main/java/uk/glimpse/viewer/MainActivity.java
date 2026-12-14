@@ -58,16 +58,18 @@ public final class MainActivity extends Activity {
             boolean motion="motion".equals(request.getQueryParameter("mode"));
             String clip=request.getQueryParameter("clip");
             currentClip=clip==null?NO_CLIP:clip;
-            movie=new android.widget.FrameLayout(this);
             PlayerView controls=new PlayerView(this);
             controls.setShowNextButton(false);
             controls.setShowPreviousButton(false);
             if(motion) {
+                movie=new android.widget.FrameLayout(this);
                 controls.setUseController(false);
                 controls.setShutterBackgroundColor(Color.TRANSPARENT);
                 controls.setClickable(false);
                 movie.addView(controls);
             } else {
+                SwipeLayout overlay=new SwipeLayout(this,this::moveFromClip);
+                movie=overlay;
                 movie.setBackgroundColor(Color.BLACK);
                 movie.setClickable(true);
                 movie.addView(controls);
@@ -76,6 +78,7 @@ public final class MainActivity extends Activity {
                 close.setOnClickListener(v->closeMovie());
                 movie.addView(close,new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
                 movie.setPadding(safeLeft,safeTop,safeRight,safeBottom);
+                overlay.excludeFromSwipes(controls.findViewById(androidx.media3.ui.R.id.exo_progress));
             }
             ((ViewGroup)web.getParent()).addView(movie);
             player=new ExoPlayer.Builder(this).build();
@@ -91,13 +94,26 @@ public final class MainActivity extends Activity {
             player.play();
         } catch(Exception ignored) { unavailable(); }
     }
+    private void moveFromClip(int direction) {
+        closeMovie();
+        if(web!=null) web.evaluateJavascript("typeof go==='function' && go(position+("+direction+"))",null);
+    }
     private void unavailable() {
         closeMovie();
         if(web!=null) web.evaluateJavascript("tip('This clip cannot be played on this device')",null);
     }
     private WebView web;
     private final PhotosHttp http=new PhotosHttp();
+    private static final String TILE="tile";
+    private static final int TILE_SIDE=360, PICTURE_SIDE=1920, DETAIL_SIDE=4096;
+    private static final int TILE_CACHE_BYTES=32*1024*1024;
     private final Semaphore pictures=new Semaphore(2);
+    // Tiles get their own permits so a screen of thumbnails never queues behind full-size decodes.
+    private final Semaphore tilePermits=new Semaphore(4);
+    // Memory only, so revisiting the grid is instant without writing pictures to storage.
+    private final android.util.LruCache<String,EncodedImage> tiles=new android.util.LruCache<>(TILE_CACHE_BYTES){
+        @Override protected int sizeOf(String key,EncodedImage image) { return image.data.length; }
+    };
     private final ArrayList<Uri> files=new ArrayList<>();
     private volatile String initial="{}";
 
@@ -212,6 +228,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             files.clear();
+            tiles.evictAll();
             try { accept(intent); }
             catch (Exception ignored) { initial="{\"error\":true}"; files.clear(); }
             loadViewer();
@@ -240,6 +257,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         closeMovie();
+        tiles.evictAll();
         http.close();
         if(web!=null) {
             ((ViewGroup)web.getParent()).removeView(web);
@@ -320,47 +338,76 @@ public final class MainActivity extends Activity {
             return bytes("text/plain",raw);
         }
         if ("/image".equals(path)) {
+            if (TILE.equals(u.getQueryParameter("size"))) return tile(u);
             pictures.acquire();
             try {
                 boolean detail="detail".equals(u.getQueryParameter("size"));
-                int side="tile".equals(u.getQueryParameter("size")) ? 360 : detail?4096:1920;
-                String index=u.getQueryParameter("index");
-                ImageDecoder.Source source;
-                if (index!=null) {
-                    Uri uri=files.get(Integer.parseInt(index));
-                    if ("1".equals(u.getQueryParameter("video"))) return compress(MediaSupport.poster(this,uri,side),84);
-                    String mime=getContentResolver().getType(uri);
-                    if (!"tile".equals(u.getQueryParameter("size")) && ("image/gif".equals(mime) || "image/webp".equals(mime))) {
-                        try (InputStream in=getContentResolver().openInputStream(uri)) {
-                            if(in!=null) return bytes(mime,http.bounded(in,16*1024*1024));
-                        } catch (IOException ignored) {}
-                    }
-                    source=ImageDecoder.createSource(getContentResolver(),uri);
-                } else {
-                    String address=u.getQueryParameter("url");
-                    PhotosHttp.check(address,true);
-                    String resized=address+"=w"+side+"-h"+side;
-                    byte[] data=http.read(resized,null,null,true);
-                    source=ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data));
-                }
-                Bitmap image=ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
-                    int w=info.getSize().getWidth(), h=info.getSize().getHeight();
-                    float ratio=Math.min(1f, (float)side/Math.max(w,h));
-                    long pixels=Math.min(12000000L,Runtime.getRuntime().maxMemory()/32);
-                    ratio=Math.min(ratio,(float)Math.sqrt(pixels/((double)w*h)));
-                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                    decoder.setTargetSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
-                });
-                return compress(image,side==360?83:detail?96:91);
+                EncodedImage image=decode(u,detail?DETAIL_SIDE:PICTURE_SIDE,detail?96:91);
+                return bytes(image.mime,image.data);
             } finally { pictures.release(); }
         }
         return failure(404);
     }
-    private WebResourceResponse compress(Bitmap image,int quality) {
+    /** The gallery provider usually has a ready-made thumbnail, which is far faster than decoding the original. */
+    private WebResourceResponse tile(Uri request) throws Exception {
+        String key=request.getEncodedQuery();
+        EncodedImage cached=tiles.get(key);
+        if (cached!=null) return bytes(cached.mime,cached.data);
+        tilePermits.acquire();
+        try {
+            EncodedImage image=null;
+            String index=request.getQueryParameter("index");
+            if (index!=null && !"1".equals(request.getQueryParameter("video"))) {
+                Bitmap thumbnail=MediaSupport.thumbnail(this,files.get(Integer.parseInt(index)),TILE_SIDE);
+                if (thumbnail!=null) image=encode(thumbnail,83);
+            }
+            if (image==null) image=decode(request,TILE_SIDE,83);
+            tiles.put(key,image);
+            return bytes(image.mime,image.data);
+        } finally { tilePermits.release(); }
+    }
+    private EncodedImage decode(Uri request,int side,int quality) throws Exception {
+        String index=request.getQueryParameter("index");
+        ImageDecoder.Source source;
+        if (index!=null) {
+            Uri uri=files.get(Integer.parseInt(index));
+            if ("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(this,uri,side),84);
+            String mime=getContentResolver().getType(uri);
+            if (side>TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime))) {
+                try (InputStream in=getContentResolver().openInputStream(uri)) {
+                    if(in!=null) return new EncodedImage(mime,http.bounded(in,16*1024*1024));
+                } catch (IOException ignored) {}
+            }
+            source=ImageDecoder.createSource(getContentResolver(),uri);
+        } else {
+            String address=request.getQueryParameter("url");
+            PhotosHttp.check(address,true);
+            String resized=address+"=w"+side+"-h"+side;
+            byte[] data=http.read(resized,null,null,true);
+            source=ImageDecoder.createSource(java.nio.ByteBuffer.wrap(data));
+        }
+        Bitmap image=ImageDecoder.decodeBitmap(source,(decoder,info,src)->{
+            int w=info.getSize().getWidth(), h=info.getSize().getHeight();
+            float ratio=Math.min(1f, (float)side/Math.max(w,h));
+            long pixels=Math.min(12000000L,Runtime.getRuntime().maxMemory()/32);
+            ratio=Math.min(ratio,(float)Math.sqrt(pixels/((double)w*h)));
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+            decoder.setTargetSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
+        });
+        return encode(image,quality);
+    }
+    private static EncodedImage encode(Bitmap image,int quality) {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
-        try { image.compress(image.hasAlpha()?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,quality,out);
-            return bytes(image.hasAlpha()?"image/png":"image/jpeg",out.toByteArray());
+        try {
+            boolean transparent=image.hasAlpha();
+            image.compress(transparent?Bitmap.CompressFormat.PNG:Bitmap.CompressFormat.JPEG,quality,out);
+            return new EncodedImage(transparent?"image/png":"image/jpeg",out.toByteArray());
         } finally { image.recycle(); }
+    }
+    private static final class EncodedImage {
+        final String mime;
+        final byte[] data;
+        EncodedImage(String mime,byte[] data) { this.mime=mime; this.data=data; }
     }
     private WebResourceResponse bytes(String type,byte[] data){
         return response(type,200,new ByteArrayInputStream(data));
