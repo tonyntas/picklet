@@ -13,10 +13,13 @@ import android.os.*;
 import android.util.Log;
 import android.view.*;
 import android.webkit.*;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 
 /** This WebView renders bundled assets only. No JS interface, external navigation or remote HTML. */
@@ -49,7 +52,7 @@ public final class MainActivity extends Activity {
         try {
             String index=request.getQueryParameter("index");
             Uri media;
-            if(index!=null) media=files.get(Integer.parseInt(index));
+            if(index!=null) media=mediaAt(Integer.parseInt(index));
             else {
                 String base=request.getQueryParameter("url");
                 PhotosHttp.check(base,true);
@@ -114,8 +117,13 @@ public final class MainActivity extends Activity {
     private final android.util.LruCache<String,EncodedImage> tiles=new android.util.LruCache<>(TILE_CACHE_BYTES){
         @Override protected int sizeOf(String key,EncodedImage image) { return image.data.length; }
     };
-    private final ArrayList<Uri> files=new ArrayList<>();
-    private volatile String initial="{}";
+    private static final int PICK_REQUEST=1;
+    private static final String SAVED_SET_FILE="saved-set";
+    private final ExecutorService background=Executors.newSingleThreadExecutor();
+    // Guarded by this activity's monitor: requests are served on WebView threads, picks arrive on the main thread.
+    private SavedSet collection;
+    private final ArrayList<Uri> pendingShare=new ArrayList<>();
+    private String launchMessage;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(null);
@@ -126,8 +134,8 @@ public final class MainActivity extends Activity {
             getWindow().setStatusBarColor(Color.TRANSPARENT);
             getWindow().setNavigationBarColor(Color.TRANSPARENT);
         }
-        try { accept(getIntent()); }
-        catch(Exception ex) { initial="{\"error\":true}"; files.clear(); }
+        collection=SavedSet.load(new File(getFilesDir(),SAVED_SET_FILE));
+        receiveShare(getIntent());
         setIntent(new Intent());
         web=new WebView(this);
         web.setBackgroundColor(Color.rgb(246,247,239));
@@ -149,6 +157,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
                 if (r.isForMainFrame() && r.getUrl().toString().equals(ROOT+"finish")) requestExit();
                 if (r.isForMainFrame() && r.getUrl().toString().startsWith(ROOT+"play?")) play(r.getUrl());
+                if (r.isForMainFrame() && r.getUrl().toString().equals(ROOT+"pick")) pickMedia();
                 return true;
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r) {
@@ -181,8 +190,106 @@ public final class MainActivity extends Activity {
 
     private void loadViewer() {
         Uri.Builder address=Uri.parse(ROOT+"index.html").buildUpon().appendQueryParameter("version",versionName());
-        if(!files.isEmpty()) address.appendQueryParameter("shared",String.valueOf(files.size()));
+        int shared=pendingShareCount();
+        if(shared>0) address.appendQueryParameter("shared",String.valueOf(shared));
         web.loadUrl(address.build().toString());
+    }
+
+    private synchronized int pendingShareCount() {
+        return pendingShare.size();
+    }
+
+    private void receiveShare(Intent intent) {
+        try { accept(intent); }
+        catch(Exception unreadable) {
+            synchronized(this) { launchMessage="{\"error\":true}"; pendingShare.clear(); }
+        }
+    }
+
+    private void collectionChanged(boolean picked) {
+        if(web!=null) web.evaluateJavascript("typeof collectionChanged==='function' && collectionChanged("+picked+")",null);
+    }
+
+    private static boolean photoPickerAvailable() {
+        return Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU ||
+                (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R &&
+                        android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R)>=2);
+    }
+
+    private void pickMedia() {
+        if(photoPickerAvailable()) {
+            int limit=android.provider.MediaStore.getPickImagesMaxLimit();
+            Log.i(TAG,"Photo picker allows "+limit+" items per pick");
+            Intent picker=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
+                    .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,limit);
+            try { startActivityForResult(picker,PICK_REQUEST); return; }
+            catch(ActivityNotFoundException unavailable) { Log.w(TAG,"Photo picker unavailable, using the document picker"); }
+        }
+        Intent documents=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"})
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        startActivityForResult(documents,PICK_REQUEST);
+    }
+
+    @Override protected void onActivityResult(int request,int result,Intent data) {
+        super.onActivityResult(request,result,data);
+        if(request!=PICK_REQUEST || result!=RESULT_OK || data==null) return;
+        ArrayList<Uri> picked=new ArrayList<>();
+        if(data.getClipData()!=null) {
+            ClipData clip=data.getClipData();
+            for(int i=0;i<clip.getItemCount();i++) if(clip.getItemAt(i).getUri()!=null) picked.add(clip.getItemAt(i).getUri());
+        } else if(data.getData()!=null) picked.add(data.getData());
+        if(picked.isEmpty()) return;
+        ArrayList<Uri> remembered=new ArrayList<>();
+        for(Uri uri : picked) {
+            try {
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                remembered.add(uri);
+            } catch(SecurityException notPersistable) {
+                Log.w(TAG,"Picked item cannot be remembered, keeping it for this visit");
+            }
+        }
+        background.execute(()->{
+            try {
+                addToCollection(picked,remembered);
+                Log.i(TAG,"Picked "+picked.size()+" items, "+remembered.size()+" remembered");
+            } catch(Exception failure) {
+                Log.w(TAG,"Could not add picked items: "+failure.getClass().getSimpleName());
+            }
+            runOnUiThread(()->collectionChanged(true));
+        });
+    }
+
+    /** Returns how many items were new to the set. */
+    private int addToCollection(List<Uri> items,Collection<Uri> remembered) throws Exception {
+        List<String[]> descriptions=MediaSupport.describe(getContentResolver(),items);
+        int added=0;
+        synchronized(this) {
+            for(int i=0;i<items.size();i++) {
+                String[] description=descriptions.get(i);
+                if(description==null) continue;
+                added+=collection.add(items.get(i).toString(),description[0],description[1],remembered.contains(items.get(i)));
+            }
+            collection.save();
+        }
+        return added;
+    }
+
+    private synchronized Uri mediaAt(int index) {
+        return Uri.parse(collection.get(index).uri);
+    }
+
+    private String collectionJson(int shared) throws org.json.JSONException {
+        JSONArray media=new JSONArray();
+        synchronized(this) {
+            List<SavedSet.Entry> entries=collection.entries();
+            for(int i=0;i<entries.size();i++) {
+                SavedSet.Entry entry=entries.get(i);
+                media.put(new JSONObject().put("local",i).put("name",entry.name).put("mime",entry.mime));
+            }
+            return new JSONObject().put("media",media).put("position",collection.position())
+                    .put("visitOnly",collection.visitOnlyCount()).put("shared",shared).toString();
+        }
     }
 
     /** Photos draw behind the system bars, so the page needs the obscured edges to keep controls reachable. */
@@ -216,7 +323,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    // Do not let a new share change the active collection from under a child.
+    // Do not let a new share change the set from under a child. Otherwise a share adds to the set.
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (!Intent.ACTION_SEND.equals(intent.getAction()) &&
@@ -227,11 +334,8 @@ public final class MainActivity extends Activity {
                 android.widget.Toast.makeText(this,"End this session before sharing another set.",android.widget.Toast.LENGTH_SHORT).show();
                 return;
             }
-            files.clear();
-            tiles.evictAll();
-            try { accept(intent); }
-            catch (Exception ignored) { initial="{\"error\":true}"; files.clear(); }
-            loadViewer();
+            receiveShare(intent);
+            collectionChanged(false);
         });
     }
     @Override protected void onResume() {
@@ -258,6 +362,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         closeMovie();
         tiles.evictAll();
+        background.shutdownNow();
         http.close();
         if(web!=null) {
             ((ViewGroup)web.getParent()).removeView(web);
@@ -276,7 +381,7 @@ public final class MainActivity extends Activity {
         if ("text/plain".equals(type) && !multi) {
             CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             if(text==null || text.length()>8192) throw new IOException();
-            initial=new JSONObject().put("text",text.toString()).toString();
+            synchronized(this) { launchMessage=new JSONObject().put("text",text.toString()).toString(); }
             return;
         }
         if (type==null || (!type.startsWith("image/") && !type.startsWith("video/") && !multi)) throw new IOException();
@@ -293,11 +398,9 @@ public final class MainActivity extends Activity {
             for(int i=0;i<clip.getItemCount();i++) selected.add(clip.getItemAt(i).getUri());
         }
         if(selected.isEmpty() || selected.size()>20000) throw new IOException();
-        for(Uri u : selected) {
+        for(Uri u : selected)
             if (u==null || !"content".equals(u.getScheme()) || u.getAuthority()==null) throw new IOException();
-            files.add(u);
-        }
-        initial="{\"count\":"+files.size()+"}";
+        synchronized(this) { pendingShare.clear(); pendingShare.addAll(selected); }
     }
     private WebResourceResponse serve(Uri u) throws Exception {
         String path=u.getPath();
@@ -306,9 +409,32 @@ public final class MainActivity extends Activity {
             return response(mime,200,getAssets().open(path.substring(1)));
         }
         if ("/init".equals(path)) {
-            String json=initial.contains("\"count\"") && !files.isEmpty()
-                    ? MediaSupport.describe(getContentResolver(),files) : initial;
+            String message;
+            ArrayList<Uri> shared;
+            synchronized(this) {
+                message=launchMessage;
+                launchMessage=null;
+                shared=new ArrayList<>(pendingShare);
+                pendingShare.clear();
+            }
+            if(message==null && !shared.isEmpty()) addToCollection(shared,Collections.emptySet());
+            String json=message!=null?message:collectionJson(shared.size());
             return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
+        }
+        if ("/position".equals(path)) {
+            int index=Integer.parseInt(u.getQueryParameter("index"));
+            synchronized(this) { collection.position(index); collection.save(); }
+            return bytes("text/plain",new byte[0]);
+        }
+        if ("/clear".equals(path)) {
+            List<String> released;
+            synchronized(this) { released=collection.clear(); }
+            for(String uri : released) {
+                try { getContentResolver().releasePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                catch(SecurityException alreadyReleased) {}
+            }
+            tiles.evictAll();
+            return bytes("text/plain",new byte[0]);
         }
         if ("/stop".equals(path)) {
             String clip=u.getQueryParameter("clip");
@@ -327,7 +453,7 @@ public final class MainActivity extends Activity {
             return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
         }
         if ("/motion".equals(path)) {
-            Uri file=files.get(Integer.parseInt(u.getQueryParameter("index")));
+            Uri file=mediaAt(Integer.parseInt(u.getQueryParameter("index")));
             boolean motion=MediaSupport.motion(getContentResolver(),file);
             return bytes("text/plain",new byte[]{(byte)(motion?49:48)});
         }
@@ -358,7 +484,7 @@ public final class MainActivity extends Activity {
             EncodedImage image=null;
             String index=request.getQueryParameter("index");
             if (index!=null && !"1".equals(request.getQueryParameter("video"))) {
-                Bitmap thumbnail=MediaSupport.thumbnail(this,files.get(Integer.parseInt(index)),TILE_SIDE);
+                Bitmap thumbnail=MediaSupport.thumbnail(this,mediaAt(Integer.parseInt(index)),TILE_SIDE);
                 if (thumbnail!=null) image=encode(thumbnail,83);
             }
             if (image==null) image=decode(request,TILE_SIDE,83);
@@ -370,7 +496,7 @@ public final class MainActivity extends Activity {
         String index=request.getQueryParameter("index");
         ImageDecoder.Source source;
         if (index!=null) {
-            Uri uri=files.get(Integer.parseInt(index));
+            Uri uri=mediaAt(Integer.parseInt(index));
             if ("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(this,uri,side),84);
             String mime=getContentResolver().getType(uri);
             if (side>TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime))) {
