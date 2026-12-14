@@ -116,6 +116,22 @@ async function run() {
   await new Promise(resolve=>$('frame').firstChild.addEventListener('error',resolve,{once:true}));
   check(!$('missing').hidden && $('missing').textContent==='Not available offline','Offline picture explains why');
   delete navigator.onLine;home();
+  showCollection({media:media(2),position:0,visitOnly:0,shared:0,generation:1},false);
+  const firstSetPicture=productionImageURL(savedSet[0]);
+  showCollection({media:media(2),position:0,visitOnly:0,shared:0,generation:2},false);
+  check(firstSetPicture.includes('set=1') && productionImageURL(savedSet[0]).includes('set=2'),
+    'A new set never reuses the previous set\'s picture addresses');
+  showCollection({media:media(2),position:0,visitOnly:0,shared:0,lost:2},false);
+  check(!$('notice').hidden && $('notice').textContent==='2 items are no longer available and were removed from the set.',
+    'Items that lost access are reported');
+  showCollection({media:media(4),position:0,visitOnly:3,shared:3},false);
+  clear();
+  check($('visitOnly').hidden && $('addMore').hidden,'Review notices do not leak into the next review');
+  showCollection({media:media(4),position:0,visitOnly:0,shared:0},false);
+  $('newSet').click();
+  check(savedSet.length===4 && $('newSet').textContent==='Tap again to remove all 4 items','Start a new set asks for a second tap');
+  $('newSet').click();
+  check(!savedSet.length && $('continue').hidden,'Second tap clears the set');
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }

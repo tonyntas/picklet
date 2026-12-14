@@ -60,6 +60,8 @@ function imageURL(item,tile=false) {
   }
   const params=new URLSearchParams(item.src?{url:item.src}:{index:item.local});
   if(item.video && item.local!=null)params.set('video','1');
+  // Positions are reused by the next set, and the WebView may reuse a loaded picture for an identical address.
+  if(item.local!=null)params.set('set',String(item.generation||0));
   if (tile) params.set('size','tile');
   return '/image?'+params;
 }
@@ -164,7 +166,7 @@ function clearImages() {
 }
 function clear() {
   closeVideo();detailImage=null;autoplayed=null;
-  $('playClip').hidden=$('preparing').hidden=true;
+  $('playClip').hidden=$('preparing').hidden=$('visitOnly').hidden=$('addMore').hidden=true;
   session++;
   controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
   $('exit').classList.remove('holding');clearImages();items=[];source=null;complete=busy=reading=grid=ready=false;
@@ -178,6 +180,7 @@ function home() { clear();show('home');renderResume(); }
 function renderResume() {
   const hasSet=savedSet.length>0;
   $('continue').hidden=!hasSet;
+  resetNewSet();
   if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
   $('open').classList.toggle('primary',!hasSet);
 }
@@ -191,11 +194,16 @@ function reviewSet(list,visitOnly) {
 // A share or a pick lands on review so the parent can add more. A plain launch offers to continue.
 function showCollection(data,picked) {
   savedSet=classify(data.media||[]);
+  for(const item of savedSet) item.generation=data.generation||0;
   savedPosition=Math.max(0,Math.min(data.position||0,savedSet.length-1));
   const arrived=picked || data.shared>0;
-  if(arrived && savedSet.length) return reviewSet(savedSet,data.visitOnly||0);
-  home();
-  if(arrived) say('No supported media were found in this selection.');
+  if(arrived && savedSet.length) reviewSet(savedSet,data.visitOnly||0);
+  else {
+    home();
+    if(arrived) say('No supported media were found in this selection.');
+  }
+  if(data.lost>0) say(data.lost===1?'1 item is no longer available and was removed from the set.':
+    count(data.lost)+' items are no longer available and were removed from the set.');
 }
 async function collectionChanged(picked) {
   try {
@@ -208,9 +216,26 @@ async function collectionChanged(picked) {
 function continueViewing() {
   clear();items=savedSet;complete=true;begin(savedPosition);
 }
+let newSetTimer=null;
+function resetNewSet() {
+  clearTimeout(newSetTimer);newSetTimer=null;
+  $('newSet').textContent='Start a new set';
+}
+// Clearing hands every item's access back to Android and cannot be undone, so it takes a second tap.
 function startNewSet() {
+  if(!newSetTimer) {
+    $('newSet').textContent='Tap again to remove all '+itemCount(savedSet.length);
+    newSetTimer=setTimeout(resetNewSet,4000);
+    return;
+  }
+  resetNewSet();
   if(!android) { savedSet=[];savedPosition=0;home();return; }
-  fetch('/clear',{cache:'no-store'}).then(()=>collectionChanged(false)).catch(()=>{});
+  fetch('/clear',{cache:'no-store'}).then(()=>collectionChanged(false)).then(()=>{location.href='/pick';}).catch(()=>{});
+}
+// The batch is saved as soon as it arrives, so cancelling the review must take it out again.
+function cancelReview() {
+  if(!android || items!==savedSet) return home();
+  fetch('/discard',{cache:'no-store'}).then(()=>collectionChanged(false)).catch(()=>home());
 }
 function end() {
   if(android) location.href='/finish';
@@ -305,7 +330,7 @@ async function verify() {
 }
 // The WebView can drop decoded tiles while the screen is locked, so rebuild them on return.
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) return;
+  if(document.hidden) return sendPosition();
   if(grid) { $('rail').replaceChildren();renderGrid(); }
   if(Date.now()-lastCheck>15000) verify();
 });
@@ -363,10 +388,18 @@ function paint() {
   }
 }
 // Album sessions are online and re-read each time, so only the saved set keeps its place.
+let positionTimer=null;
 function rememberPosition() {
   if(items!==savedSet) return;
   savedPosition=position;
-  if(android) fetch('/position?index='+position,{cache:'no-store'}).catch(()=>{});
+  clearTimeout(positionTimer);
+  // Scrubbing through a large set would otherwise rewrite the saved file for every step.
+  positionTimer=setTimeout(sendPosition,800);
+}
+function sendPosition() {
+  if(positionTimer===null) return;
+  clearTimeout(positionTimer);positionTimer=null;
+  if(android) fetch('/position?index='+savedPosition,{cache:'no-store'}).catch(()=>{});
 }
 function showMissing() {
   $('missing').textContent=navigator.onLine===false?'Not available offline':'Picture unavailable';
@@ -474,7 +507,7 @@ document.onkeydown=e=>{
   if(e.key==='Home')go(0);
   if(e.key==='End')go(items.length-1);
 };
-$('help').onclick=()=>show('guide');$('done').onclick=$('cancel').onclick=home;
+$('help').onclick=()=>show('guide');$('done').onclick=home;$('cancel').onclick=cancelReview;
 $('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=()=>begin(items===savedSet?savedPosition:0);
 $('continueViewing').onclick=continueViewing;

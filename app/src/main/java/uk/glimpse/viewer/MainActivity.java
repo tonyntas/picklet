@@ -124,6 +124,14 @@ public final class MainActivity extends Activity {
     private SavedSet collection;
     private final ArrayList<Uri> pendingShare=new ArrayList<>();
     private String launchMessage;
+    private int generation, lostOnLaunch;
+    private List<String> lastBatch=Collections.emptyList();
+    private boolean photoPickerUsed;
+    // Taken before the activity's monitor, never while holding it, so file writes stay in snapshot order.
+    private final Object fileLock=new Object();
+    private final java.util.concurrent.atomic.AtomicBoolean positionSavePending=new java.util.concurrent.atomic.AtomicBoolean();
+    private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
+    private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(null);
@@ -135,6 +143,7 @@ public final class MainActivity extends Activity {
             getWindow().setNavigationBarColor(Color.TRANSPARENT);
         }
         collection=SavedSet.load(new File(getFilesDir(),SAVED_SET_FILE));
+        reconcileGrants();
         receiveShare(getIntent());
         setIntent(new Intent());
         web=new WebView(this);
@@ -216,14 +225,58 @@ public final class MainActivity extends Activity {
                         android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R)>=2);
     }
 
+    /** Android may drop old grants once its cap is reached, and a failed clear can leave grants behind. */
+    private void reconcileGrants() {
+        Set<String> granted=new HashSet<>();
+        for(UriPermission permission : getContentResolver().getPersistedUriPermissions())
+            if(permission.isReadPermission()) granted.add(permission.getUri().toString());
+        Set<String> inSet=new HashSet<>();
+        synchronized(this) {
+            Log.i(TAG,"Persisted grants: "+granted.size()+", saved items: "+collection.size());
+            // Losing every grant at once is far likelier to be a platform quirk than real revocation.
+            if(granted.isEmpty() && collection.size()>0) return;
+            lostOnLaunch=collection.reconcile(granted);
+            for(SavedSet.Entry entry : collection.entries()) inSet.add(entry.uri);
+        }
+        for(String uri : granted) if(!inSet.contains(uri)) release(uri);
+        if(lostOnLaunch>0) {
+            Log.w(TAG,lostOnLaunch+" saved items lost their access since the last visit");
+            saveCollection();
+        }
+    }
+
+    private void release(String uri) {
+        try { getContentResolver().releasePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch(SecurityException alreadyReleased) {}
+    }
+
+    private int grantLimit() {
+        if(photoPickerUsed) return PHOTO_PICKER_GRANT_LIMIT;
+        return Build.VERSION.SDK_INT>=Build.VERSION_CODES.R?DOCUMENT_GRANT_LIMIT:DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11;
+    }
+
+    private void saveCollection() {
+        synchronized(fileLock) {
+            List<String> lines;
+            File file;
+            synchronized(this) { lines=collection.serialise(); file=collection.file(); }
+            try { SavedSet.write(file,lines); }
+            catch(IOException failure) { Log.w(TAG,"Could not save the set: "+failure.getClass().getSimpleName()); }
+        }
+    }
+
     private void pickMedia() {
-        if(photoPickerAvailable()) {
+        photoPickerUsed=photoPickerAvailable();
+        if(photoPickerUsed) {
             int limit=android.provider.MediaStore.getPickImagesMaxLimit();
             Log.i(TAG,"Photo picker allows "+limit+" items per pick");
             Intent picker=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
                     .putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX,limit);
             try { startActivityForResult(picker,PICK_REQUEST); return; }
-            catch(ActivityNotFoundException unavailable) { Log.w(TAG,"Photo picker unavailable, using the document picker"); }
+            catch(ActivityNotFoundException unavailable) {
+                Log.w(TAG,"Photo picker unavailable, using the document picker");
+                photoPickerUsed=false;
+            }
         }
         Intent documents=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 .putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"})
@@ -241,7 +294,10 @@ public final class MainActivity extends Activity {
         } else if(data.getData()!=null) picked.add(data.getData());
         if(picked.isEmpty()) return;
         ArrayList<Uri> remembered=new ArrayList<>();
+        // Past the cap Android silently evicts the oldest grants, so extra items stay for this visit instead.
+        int available=grantLimit()-getContentResolver().getPersistedUriPermissions().size();
         for(Uri uri : picked) {
+            if(remembered.size()>=available) break;
             try {
                 getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 remembered.add(uri);
@@ -263,16 +319,18 @@ public final class MainActivity extends Activity {
     /** Returns how many items were new to the set. */
     private int addToCollection(List<Uri> items,Collection<Uri> remembered) throws Exception {
         List<String[]> descriptions=MediaSupport.describe(getContentResolver(),items);
-        int added=0;
+        ArrayList<String> added=new ArrayList<>();
         synchronized(this) {
             for(int i=0;i<items.size();i++) {
                 String[] description=descriptions.get(i);
+                String uri=items.get(i).toString();
                 if(description==null) continue;
-                added+=collection.add(items.get(i).toString(),description[0],description[1],remembered.contains(items.get(i)));
+                if(collection.add(uri,description[0],description[1],remembered.contains(items.get(i)))==1) added.add(uri);
             }
-            collection.save();
+            lastBatch=added;
         }
-        return added;
+        saveCollection();
+        return added.size();
     }
 
     private synchronized Uri mediaAt(int index) {
@@ -287,8 +345,11 @@ public final class MainActivity extends Activity {
                 SavedSet.Entry entry=entries.get(i);
                 media.put(new JSONObject().put("local",i).put("name",entry.name).put("mime",entry.mime));
             }
-            return new JSONObject().put("media",media).put("position",collection.position())
-                    .put("visitOnly",collection.visitOnlyCount()).put("shared",shared).toString();
+            JSONObject result=new JSONObject().put("media",media).put("position",collection.position())
+                    .put("visitOnly",collection.visitOnlyCount()).put("shared",shared)
+                    .put("generation",generation).put("lost",lostOnLaunch);
+            lostOnLaunch=0;
+            return result.toString();
         }
     }
 
@@ -423,17 +484,26 @@ public final class MainActivity extends Activity {
         }
         if ("/position".equals(path)) {
             int index=Integer.parseInt(u.getQueryParameter("index"));
-            synchronized(this) { collection.position(index); collection.save(); }
+            synchronized(this) { collection.position(index); }
+            if(positionSavePending.compareAndSet(false,true)) background.execute(()->{
+                positionSavePending.set(false);
+                saveCollection();
+            });
             return bytes("text/plain",new byte[0]);
         }
         if ("/clear".equals(path)) {
             List<String> released;
-            synchronized(this) { released=collection.clear(); }
-            for(String uri : released) {
-                try { getContentResolver().releasePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-                catch(SecurityException alreadyReleased) {}
-            }
+            synchronized(this) { released=collection.clear(); generation++; lastBatch=Collections.emptyList(); }
+            for(String uri : released) release(uri);
             tiles.evictAll();
+            return bytes("text/plain",new byte[0]);
+        }
+        if ("/discard".equals(path)) {
+            List<String> released;
+            synchronized(this) { released=collection.remove(lastBatch); generation++; lastBatch=Collections.emptyList(); }
+            for(String uri : released) release(uri);
+            tiles.evictAll();
+            saveCollection();
             return bytes("text/plain",new byte[0]);
         }
         if ("/stop".equals(path)) {

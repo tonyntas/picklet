@@ -14,6 +14,9 @@ public final class SavedSetTest {
         controlCharactersInNamesBecomeSpaces();
         aCorruptFileLoadsAsAnEmptySet();
         clearingReturnsRememberedItemsAndDeletesTheFile();
+        removingABatchReturnsItsRememberedItemsAndClampsThePosition();
+        reconcilingDropsItemsWithoutAccess();
+        serialisedLinesMatchWhatSaveWrites();
         System.out.println("SavedSet PASS");
     }
 
@@ -86,6 +89,41 @@ public final class SavedSetTest {
         List<String> released=set.clear();
         check(released.equals(List.of("content://a/1")),"only remembered items need releasing");
         check(set.size()==0 && !file.exists(),"clear empties the set and deletes the file");
+    }
+
+    private static void removingABatchReturnsItsRememberedItemsAndClampsThePosition() throws IOException {
+        File file=temporaryFile();
+        SavedSet set=SavedSet.load(file);
+        set.add("content://a/1","","image/jpeg",true);
+        set.add("content://a/2","","image/jpeg",true);
+        set.add("content://shared/3","","image/jpeg",false);
+        set.position(2);
+        List<String> released=set.remove(List.of("content://a/2","content://shared/3","content://missing/4"));
+        check(released.equals(List.of("content://a/2")),"only remembered removed items need releasing");
+        check(set.size()==1 && set.get(0).uri.equals("content://a/1"),"removed items are gone");
+        check(set.position()==0,"position clamps after removal");
+    }
+
+    private static void reconcilingDropsItemsWithoutAccess() throws IOException {
+        SavedSet set=SavedSet.load(temporaryFile());
+        set.add("content://a/1","","image/jpeg",true);
+        set.add("content://a/2","","image/jpeg",true);
+        set.add("content://shared/3","","image/jpeg",false);
+        int lost=set.reconcile(java.util.Set.of("content://a/1"));
+        check(lost==1,"one remembered item lost its access");
+        check(set.size()==2 && set.get(0).uri.equals("content://a/1") && set.get(1).uri.equals("content://shared/3"),
+                "items without access are dropped, visit-only items are left alone");
+    }
+
+    private static void serialisedLinesMatchWhatSaveWrites() throws IOException {
+        File file=temporaryFile();
+        SavedSet set=SavedSet.load(file);
+        set.add("content://a/1","one.jpg","image/jpeg",true);
+        set.position(0);
+        List<String> lines=set.serialise();
+        SavedSet.write(file,lines);
+        check(SavedSet.load(file).get(0).name.equals("one.jpg"),"written lines load back");
+        check(Files.readAllLines(file.toPath(),StandardCharsets.UTF_8).equals(lines),"file holds exactly the serialised lines");
     }
 
     private static File temporaryFile() throws IOException {

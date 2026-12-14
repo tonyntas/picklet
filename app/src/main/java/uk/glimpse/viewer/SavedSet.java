@@ -106,11 +106,39 @@ final class SavedSet {
         return remembered;
     }
 
+    /** Removes the given items, for example a batch the parent cancelled, and returns the remembered ones. */
+    List<String> remove(Collection<String> uris) {
+        List<String> released=new ArrayList<>();
+        for(String uri : uris) {
+            Entry removed=entries.remove(uri);
+            if(removed!=null && removed.remembered) released.add(uri);
+        }
+        reorder();
+        position(position);
+        return released;
+    }
+
+    /** Drops remembered items Android no longer lets the app read, returning how many were lost. */
+    int reconcile(Set<String> granted) {
+        List<String> lost=new ArrayList<>();
+        for(Entry entry : ordered) if(entry.remembered && !granted.contains(entry.uri)) lost.add(entry.uri);
+        remove(lost);
+        return lost.size();
+    }
+
     void save() throws IOException {
+        write(file,serialise());
+    }
+
+    File file() {
+        return file;
+    }
+
+    /** Taken while the set is locked so the slower file write can happen without holding the lock. */
+    List<String> serialise() {
         List<String> lines=new ArrayList<>();
         lines.add(HEADER);
         int savedPosition=0, rememberedIndex=0;
-        StringBuilder body=new StringBuilder();
         for(int index=0;index<ordered.size();index++) {
             Entry entry=ordered.get(index);
             if(!entry.remembered) continue;
@@ -119,6 +147,10 @@ final class SavedSet {
             lines.add(entry.mime+SEPARATOR+entry.name+SEPARATOR+entry.uri);
         }
         lines.add(1,POSITION+savedPosition);
+        return lines;
+    }
+
+    static void write(File file,List<String> lines) throws IOException {
         // Writing beside the target and renaming keeps the old set intact if the app dies mid-write.
         Path temporary=file.toPath().resolveSibling(file.getName()+".tmp");
         Files.write(temporary,lines,StandardCharsets.UTF_8);
