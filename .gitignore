@@ -6,6 +6,7 @@ local.properties
 *.jks
 *.keystore
 *.apk
+*.aab
 *.log
 **/__pycache__/
 Glimpse-Preview.html

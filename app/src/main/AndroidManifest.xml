@@ -1,6 +1,10 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Media3 asks for this, but Glimpse only plays local clips and never goes online. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
     <application android:label="Glimpse" android:icon="@drawable/glimpse" android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true" tools:targetApi="tiramisu"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true"/>
         <activity android:name=".MainActivity" android:exported="true"

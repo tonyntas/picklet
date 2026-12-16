@@ -1,20 +1,49 @@
 plugins { id 'com.android.application' }
 
+def uploadSigningProperties = ['GLIMPSE_UPLOAD_STORE_FILE', 'GLIMPSE_UPLOAD_STORE_PASSWORD',
+                               'GLIMPSE_UPLOAD_KEY_ALIAS', 'GLIMPSE_UPLOAD_KEY_PASSWORD']
+def uploadSigningAvailable = uploadSigningProperties.every { project.hasProperty(it) }
+
 android {
     namespace 'uk.glimpse.viewer'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'uk.glimpse.viewer'
         minSdk 28
-        targetSdk 35
-        versionCode 10
-        versionName '0.10'
+        targetSdk 36
+        versionCode 11
+        versionName '1.0'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    buildTypes { debug { debuggable false } }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        if (uploadSigningAvailable) {
+            upload {
+                storeFile file(project.property('GLIMPSE_UPLOAD_STORE_FILE'))
+                storePassword project.property('GLIMPSE_UPLOAD_STORE_PASSWORD')
+                keyAlias project.property('GLIMPSE_UPLOAD_KEY_ALIAS')
+                keyPassword project.property('GLIMPSE_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        // BuildConfig.DEBUG follows debuggable, which is off here, so screenshot mode needs its own switch.
+        debug {
+            debuggable false
+            buildConfigField 'boolean', 'SCREENSHOT_MODE_AVAILABLE', 'true'
+        }
+        release {
+            buildConfigField 'boolean', 'SCREENSHOT_MODE_AVAILABLE', 'false'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Without the upload key properties the debug key lets a release build be tested locally only: Play rejects it.
+            signingConfig uploadSigningAvailable ? signingConfigs.upload : signingConfigs.debug
+        }
+    }
 }
 
 dependencies {

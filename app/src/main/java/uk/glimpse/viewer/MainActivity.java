@@ -13,6 +13,8 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import androidx.annotation.OptIn;
 import androidx.media3.common.util.UnstableApi;
 import org.json.JSONArray;
@@ -34,6 +36,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_REQUEST=1;
     private static final String SAVED_SET_FILE="saved-set";
     private static final String VIEWING_STATE="viewing";
+    private static final String ALLOW_SCREENSHOTS="allowScreenshots";
     private static final long STABLE_REPLACEMENT_MILLISECONDS=10000, NOT_READY=-1;
     private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
     private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
@@ -44,6 +47,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private Page page;
     private ClipPlayer clips;
+    private OnBackInvokedCallback backCallback;
     private int safeTop, safeRight, safeBottom, safeLeft;
     // Main thread only. Remembered so a recreated or reloaded viewer returns the child to the set, not to home.
     private boolean viewing;
@@ -58,13 +62,13 @@ public final class MainActivity extends Activity {
         viewing=state!=null && state.getBoolean(VIEWING_STATE);
         super.onCreate(null);
         silenceMediaLogs();
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        // Store screenshots need the flag off, and only debug builds may drop it so a release can never expose the photos.
+        if(!(BuildConfig.SCREENSHOT_MODE_AVAILABLE && getIntent().getBooleanExtra(ALLOW_SCREENSHOTS,false)))
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(false);
-            getWindow().setStatusBarColor(Color.TRANSPARENT);
-            getWindow().setNavigationBarColor(Color.TRANSPARENT);
-        }
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) getWindow().setDecorFitsSystemWindows(false);
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R && Build.VERSION.SDK_INT<Build.VERSION_CODES.VANILLA_ICE_CREAM)
+            makeSystemBarsTransparent();
         library=new MediaLibrary(new File(getFilesDir(),SAVED_SET_FILE),new PersistedGrants(),background);
         library.open();
         images=new ImageService(this,library);
@@ -78,6 +82,10 @@ public final class MainActivity extends Activity {
         frame.setBackgroundColor(Color.BLACK);
         frame.addView(web);
         clips=new ClipPlayer(this,frame,library,page);
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU) {
+            backCallback=this::handleBackRequest;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,backCallback);
+        }
         if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) frame.setOnApplyWindowInsetsListener((view,insets)->{
             Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
             safeTop=safe.top;safeRight=safe.right;safeBottom=safe.bottom;safeLeft=safe.left;
@@ -87,6 +95,13 @@ public final class MainActivity extends Activity {
         });
         setContentView(frame);
         loadViewer(viewing);
+    }
+
+    // Android 15 and later draw the bars transparent themselves and ignore these calls.
+    @SuppressWarnings("deprecation")
+    private void makeSystemBarsTransparent() {
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
     }
 
     @OptIn(markerClass=UnstableApi.class)
@@ -345,7 +360,12 @@ public final class MainActivity extends Activity {
         library.flush();
         super.onPause();
     }
+    // Kept for Android 9 to 12. Android 13 and later deliver Back to the registered callback and never call this.
+    @SuppressWarnings({"deprecation","GestureBackNavigation"})
     @Override public void onBackPressed() {
+        handleBackRequest();
+    }
+    private void handleBackRequest() {
         if(clips.isOpen()) {clips.close();return;}
         page.handleBack();
     }
@@ -358,6 +378,7 @@ public final class MainActivity extends Activity {
         finishAndRemoveTask();
     }
     @Override protected void onDestroy() {
+        if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU) getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
         clips.close();
         images.evictAll();
         background.shutdown();

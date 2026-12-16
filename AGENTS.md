@@ -15,11 +15,13 @@ Native classes in `app/src/main/java/uk/glimpse/viewer/`: `MainActivity` (lifecy
 - `Native.onDevice` tells the device from the browser preview. Read it at call time, never cache it, so tests can switch it. Pick, settings and autoplay only run on Android.
 - Native video plays in an ExoPlayer overlay above the WebView. `SwipeLayout` turns swipes on that overlay into `GlimpseBridge.move(±1)`. Motion clips use a non-clickable overlay so touches fall through to the page.
 - Edge-to-edge: native pushes inset values into the CSS variables `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left`. Use those, not `env()` alone.
+- Back: the app targets API 36, where Android 16 and later never call `onBackPressed` or dispatch `KEYCODE_BACK`. All Back logic lives in `MainActivity.handleBackRequest` (close an open clip, otherwise `Page.handleBack`). On API 33+ an `OnBackInvokedCallback` registered in `onCreate` (and unregistered in `onDestroy`) calls it, with `enableOnBackInvokedCallback` opted in on the application; `onBackPressed` only remains for API 28–32. Never add Back behaviour anywhere else.
 
 ## Commands
 
 - Build and install: `./gradlew assembleDebug -q` then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 - Lint: `./gradlew lintDebug -q`.
+- Release: `./gradlew assembleRelease bundleRelease -q` writes `app/build/outputs/apk/release/app-release.apk` and the Play upload `app/build/outputs/bundle/release/app-release.aab` (R8 shrinking on). It is signed with the upload key only when all four Gradle properties `GLIMPSE_UPLOAD_STORE_FILE`, `GLIMPSE_UPLOAD_STORE_PASSWORD`, `GLIMPSE_UPLOAD_KEY_ALIAS` and `GLIMPSE_UPLOAD_KEY_PASSWORD` are set, in `~/.gradle/gradle.properties` and never in the repository. Without them it falls back to the debug key, which is for local testing only and which Play rejects. Never commit a keystore, bundle or password.
 - Browser tests (real DOM in headless Chrome): `tests/run-browser.sh`. Prints `GLIMPSE PASS <n>` or `GLIMPSE FAIL <reason>`. Needs Google Chrome at the macOS path, or set `CHROME`.
 - Java unit tests (plain `javac`, no JUnit or Android): `tests/run-java.sh`. It compiles `SavedSet` and `MediaLibrary` with `tests/*Test.java` into `build/classes`.
 - There is no Android instrumentation test harness. Activity glue is verified by the build plus a device check.
@@ -35,6 +37,7 @@ Native classes in `app/src/main/java/uk/glimpse/viewer/`: `MainActivity` (lifecy
 ## Device debugging limits
 
 - `FLAG_SECURE` makes screenshots black, and `debuggable false` in the debug build blocks `run-as` and WebView DevTools. Diagnose through `adb logcat`, filtering by the app's PID or the `Glimpse` tag. Page console messages are deliberately swallowed and Media3 logging is off, because both can include media addresses.
+- Screenshot mode (store screenshots, device checks): `adb shell am start -n uk.glimpse.viewer/.MainActivity --ez allowScreenshots true` launches without `FLAG_SECURE`. Only debug builds honour it, through `BuildConfig.SCREENSHOT_MODE_AVAILABLE` (`BuildConfig.DEBUG` is false because the debug build is not debuggable), so a release always keeps the flag. Right after `adb install -r`, newer Android versions may relaunch the app without the extra, so run `adb shell am force-stop uk.glimpse.viewer` before launching in screenshot mode.
 - Exceptions in `serve` are logged as `Could not serve <path>: <ExceptionClass>`. Log class names only, never URIs or links.
 - `adb shell am start -a android.intent.action.SEND ...` cannot grant read access to MediaStore URIs, so simulated shares fail with `SecurityException`. Real share and picker flows need the user on the phone.
 - Android caps a share at about 285 items, a pick at `MediaStore.getPickImagesMaxLimit()` (logged), and persisted grants at 5,000 per app (512 or 128 through the document picker on older phones). Past the cap Android silently evicts the oldest grants, so `MediaLibrary.addPicked` keeps extra items visit-only and `MediaLibrary.open` drops lost ones at launch.
