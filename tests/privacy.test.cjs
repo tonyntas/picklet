@@ -16,19 +16,24 @@ function visibleText(html) {
     .replace(/\s+/g,' ').trim();
 }
 
+const inAppPolicy=()=>between(read('app/src/main/assets/index.html'),/(<section id="privacy"[^>]*>[\s\S]*?<\/section>)/,
+  'the privacy section in index.html');
+
 test('in-app privacy text matches the hostable policy',()=>{
-  const panel=between(read('app/src/main/assets/index.html'),/<section id="privacy"[^>]*>([\s\S]*?)<\/section>/,
-    'the privacy section in index.html');
+  const panel=inAppPolicy();
   const withoutDone=panel.replace(/<button[^>]*id="privacyDone"[^>]*>[\s\S]*?<\/button>/,'');
   assert.notEqual(withoutDone,panel,'The privacy panel needs its Done button');
   const hosted=between(hostedPolicy(),/<main>([\s\S]*?)<\/main>/,'the main element in docs/play/privacy-policy.html');
   assert.equal(visibleText(withoutDone),visibleText(hosted));
 });
 
-test('the policy keeps the contact placeholder and no real email address',()=>{
-  const policy=hostedPolicy();
-  assert.ok(visibleText(policy).includes('<support email>'),'The policy must show the <support email> placeholder');
-  assert.ok(!policy.includes('@'),'The policy must not contain an email address');
+test('neither policy copy holds personal details or placeholders for them',()=>{
+  for (const [description,policy] of [['The in-app policy',inAppPolicy()],['The hosted policy',hostedPolicy()]]) {
+    assert.ok(!policy.includes('@'),description+' must not contain an email address');
+    assert.ok(!/mailto:/i.test(policy),description+' must not link to an email address');
+    for (const placeholder of ['<developer name>','<support email>'])
+      assert.ok(!visibleText(policy).includes(placeholder),description+' must not contain the '+placeholder+' placeholder');
+  }
 });
 
 test('policy claims match the manifest',()=>{
