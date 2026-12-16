@@ -30,3 +30,15 @@ test('the policy keeps the contact placeholder and no real email address',()=>{
   assert.ok(visibleText(policy).includes('<support email>'),'The policy must show the <support email> placeholder');
   assert.ok(!policy.includes('@'),'The policy must not contain an email address');
 });
+
+test('policy claims match the manifest',()=>{
+  const manifest=read('app/src/main/AndroidManifest.xml');
+  const usesPermission=name=>new RegExp('<uses-permission[^>]*android:name="'+name.replaceAll('.','\\.')+'"[^>]*>');
+  assert.doesNotMatch(manifest,usesPermission('android.permission.INTERNET'),
+    'The policy says Glimpse never goes online, so the manifest must not ask for INTERNET');
+  const networkState=manifest.match(usesPermission('android.permission.ACCESS_NETWORK_STATE'));
+  assert.ok(networkState,'The manifest must remove the ACCESS_NETWORK_STATE permission that Media3 adds');
+  assert.match(networkState[0],/tools:node="remove"/,'ACCESS_NETWORK_STATE must be removed with tools:node="remove"');
+  assert.match(manifest,/<meta-data[^>]*android:name="android\.webkit\.WebView\.MetricsOptOut"[^>]*android:value="true"[^>]*>/,
+    'The policy says WebView usage statistics are off, so MetricsOptOut must be true');
+});
