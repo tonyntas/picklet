@@ -8,4 +8,5 @@ local.properties
 *.apk
 *.log
 **/__pycache__/
+Glimpse-Preview.html
 

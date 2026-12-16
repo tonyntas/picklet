@@ -2,11 +2,16 @@
 
 Read-only Android photo viewer for handing a phone to a child, focused on offline viewing. A Java activity hosts a WebView that renders the bundled viewer in `app/src/main/assets/`: `index.html`, `style.css` and classic scripts loaded in order, `album.js` (album parsing), `common.js` (DOM and text helpers), `state.js` (all shared viewer state), `bridge.js` (`Native`), `media.js` (picture addresses, classification), `reader.js` (single picture, zoom, gestures, clips), `grid.js`, `panels.js` (home, review, settings, saved set, album sessions) and `main.js` (event wiring, `GlimpseBridge`, start-up). They are not ES modules because the `file://` preview cannot load modules. The same assets run in a desktop browser as the offline preview.
 
+Native classes in `app/src/main/java/uk/glimpse/viewer/`: `MainActivity` (lifecycle, WebView setup, request routing, intents, picker), `MediaLibrary` (the set, grants, generation, pending shares, saving order), `SavedSet` (file format), `ImageService` (decoding, tiles, memory tile cache), `ClipPlayer` (ExoPlayer overlay), `Page` (calls into the page), `RequestParameters` (query parsing), `PhotosHttp` (cookie-free album transport), `MediaSupport` and `SwipeLayout`.
+
 ## Architecture that is not obvious from filenames
 
-- There is deliberately **no WebView JavaScript interface**. Page → native goes through `fetch` or navigation to `https://appassets.androidplatform.net/...`, intercepted in `MainActivity.serve` (`/init`, `/image`, `/motion`, `/stop`, `/position`, `/clear`, `/discard`, `/preferences`, `/system-bars`, `/data`) or `shouldOverrideUrlLoading` (`/play?`, `/pick`, `/finish`). Only `Native` in `bridge.js` calls `fetch` or sets `location.href` towards native. Native → page uses `evaluateJavascript` on the frozen `window.GlimpseBridge` only (`collectionChanged`, `clipClosed`, `setSafeArea`, `move`, `showTip`, `canAcceptShare`, `handleBack`), guarded as `window.GlimpseBridge&&GlimpseBridge.<name>(...)`.
-- `serve` runs on WebView background threads; picker results arrive on the main thread. `MediaLibrary` owns the `SavedSet`, grants, generation and saving order, and every method is thread-safe. Its file lock is taken before its monitor, never while holding it.
-- `SavedSet` keeps the parent's set as references only (URI, name, MIME type) plus the last position, in `filesDir/saved-set`. Image addresses carry a `set` generation from `/init` because positions are reused by the next set and the WebView can reuse an already loaded image for an identical address. Picked items get persistable grants and survive restarts. Items received through the share sheet **cannot** be persisted, so they are visit-only and never written to disk.
+- There is deliberately **no WebView JavaScript interface**. Page → native goes through `fetch` or navigation to `https://appassets.androidplatform.net/...`, intercepted in `MainActivity.serve` (`/init`, `/image`, `/motion`, `/stop`, `/position`, `/clear`, `/discard`, `/preferences`, `/system-bars`, `/data`) or `shouldOverrideUrlLoading` (`/play?`, `/pick`, `/finish`). Only `Native` in `bridge.js` calls `fetch` or sets `location.href` towards native. Native → page goes only through `Page`, which calls the frozen `window.GlimpseBridge` (`collectionChanged`, `clipClosed`, `setSafeArea`, `move`, `showTip`, `canAcceptShare`, `handleBack`) as `window.GlimpseBridge&&GlimpseBridge.<name>(...)` and holds calls until the page has finished loading.
+- Request failures map to status codes: `RequestParameters.BadRequest` is 400, a stale or missing `set` generation is 404, a refused album link is 403, anything else is logged and 503. `/clear` and `/discard` change nothing and answer 503 when the save fails.
+- `serve` runs on WebView background threads; picker results arrive on the main thread. `MediaLibrary` owns the `SavedSet`, grants (through its `Grants` interface), generation and saving order, and every method is thread-safe. Its file lock is taken before its monitor, never while holding it.
+- `SavedSet` keeps the parent's set as references only (URI, name, MIME type) plus the last position, in `filesDir/saved-set`, and loads as missing, loaded or unreadable. Image addresses carry a `set` generation from `/init` because positions are reused by the next set and the WebView can reuse an already loaded image for an identical address. Picked items get persistable grants and survive restarts. Items received through the share sheet **cannot** be persisted, so they are visit-only and never written to disk.
+- An unreadable saved set is renamed to `saved-set.unreadable` and kept. While that copy exists no grant is released, except by "Start a new set", which releases every persisted grant and deletes the copy.
+- `MainActivity` records whether the child is viewing from `/system-bars` and keeps it in the instance state. After a recreation or a lost renderer (the WebView is replaced and `Page.attach`ed) it loads `index.html?resume=1`, which reopens the saved set. If a replacement page fails again within 10 seconds of loading it goes home instead, so a picture that kills the renderer cannot loop.
 - `Native.onDevice` tells the device from the browser preview. Read it at call time, never cache it, so tests can switch it. Album links, pick, settings and autoplay only run on Android.
 - Native video plays in an ExoPlayer overlay above the WebView. `SwipeLayout` turns swipes on that overlay into `GlimpseBridge.move(±1)`. Motion clips use a non-clickable overlay so touches fall through to the page.
 - Edge-to-edge: native pushes inset values into the CSS variables `--safe-top`, `--safe-right`, `--safe-bottom` and `--safe-left`. Use those, not `env()` alone.
@@ -14,28 +19,29 @@ Read-only Android photo viewer for handing a phone to a child, focused on offlin
 ## Commands
 
 - Build and install: `./gradlew assembleDebug -q` then `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+- Lint: `./gradlew lintDebug -q`.
 - Album logic tests: `node --test tests/album.test.cjs`.
 - Browser tests (real DOM in headless Chrome): `tests/run-browser.sh`. Prints `GLIMPSE PASS <n>` or `GLIMPSE FAIL <reason>`. Needs Google Chrome at the macOS path, or set `CHROME`.
-- Java unit tests (plain `javac`, no JUnit or Android):
-  `javac -d build/classes app/src/main/java/uk/glimpse/viewer/{PhotosHttp,SavedSet,MediaLibrary}.java tests/*Test.java && java -cp build/classes uk.glimpse.viewer.PhotosHttpTest && java -cp build/classes uk.glimpse.viewer.SavedSetTest && java -cp build/classes uk.glimpse.viewer.MediaLibraryTest`
+- Java unit tests (plain `javac`, no JUnit or Android): `tests/run-java.sh`. It compiles `PhotosHttp`, `SavedSet` and `MediaLibrary` with `tests/*Test.java` into `build/classes`.
 - There is no Android instrumentation test harness. Activity glue is verified by the build plus a device check.
 
 ## Gotchas
 
-- `Browser-tests.html` is generated by `node tests/preview.cjs --test` (all assets inlined) but it **is tracked**. Regenerate and commit it with asset changes. `node tests/preview.cjs` writes `Glimpse-Preview.html`.
+- Page assets are listed in three places: `index.html`, `scripts` in `tests/preview.cjs` (checked against `index.html`) and `PAGE_ASSETS` in `MainActivity` (not checked, and anything missing is served as 404). Add or rename a file in all three.
+- `Browser-tests.html` is generated by `node tests/preview.cjs --test` (all assets inlined) but it **is tracked**. Regenerate and commit it with asset changes. `node tests/preview.cjs` writes `Glimpse-Preview.html`, which is ignored.
 - Generated landscape samples (`scene()`) live only in `tests/browser.js`, which wraps `imageURL` to serve them. Production code has no demo mode.
 - Classes compiled by `javac` for the Java tests must avoid Android APIs. `minSdk` is 28 without core library desugaring, so avoid Java 10+ library calls such as `List.copyOf` in app code.
 - Bump `versionCode` and `versionName` in `app/build.gradle` for each user-visible build. The home screen shows `v<versionName>` (passed in through the `version` URL parameter).
 
 ## Device debugging limits
 
-- `FLAG_SECURE` makes screenshots black, and `debuggable false` in the debug build blocks `run-as` and WebView DevTools. Diagnose through `adb logcat`, filtering by the app's PID or the `Glimpse` tag.
+- `FLAG_SECURE` makes screenshots black, and `debuggable false` in the debug build blocks `run-as` and WebView DevTools. Diagnose through `adb logcat`, filtering by the app's PID or the `Glimpse` tag. Page console messages are deliberately swallowed and Media3 logging is off, because both can include media addresses.
 - Exceptions in `serve` are logged as `Could not serve <path>: <ExceptionClass>`. Log class names only, never URIs or links.
 - `adb shell am start -a android.intent.action.SEND ...` cannot grant read access to MediaStore URIs, so simulated shares fail with `SecurityException`. Real share and picker flows need the user on the phone.
-- Android caps a share at about 285 items, a pick at `MediaStore.getPickImagesMaxLimit()` (logged), and persisted grants at 5,000 per app (512 or 128 through the document picker on older phones). Past the cap Android silently evicts the oldest grants, so `onActivityResult` keeps extra items visit-only and `reconcileGrants` drops lost ones at launch.
+- Android caps a share at about 285 items, a pick at `MediaStore.getPickImagesMaxLimit()` (logged), and persisted grants at 5,000 per app (512 or 128 through the document picker on older phones). Past the cap Android silently evicts the oldest grants, so `MediaLibrary.addPicked` keeps extra items visit-only and `MediaLibrary.open` drops lost ones at launch.
 
 ## Conventions
 
 - British English in code and user-facing copy. Full words, no abbreviations. Comments explain why, not what.
-- Privacy is a core feature. Never write photo or video bytes to storage (the tile cache is memory-only). Use only explicitly shared or picked URIs, and add no new permissions, analytics or accounts.
+- Privacy is a core feature. Never write photo or video bytes to storage (the tile cache is memory-only). Use only explicitly shared or picked URIs, and add no new permissions, analytics or accounts. WebView metrics are opted out and data extraction rules exclude everything from backup and transfer.
 - Design and plan documents live in `docs/superpowers/specs/` and `docs/superpowers/plans/`. `.superpowers/` is local scratch space and must not be committed.
