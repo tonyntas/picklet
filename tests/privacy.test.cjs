@@ -38,12 +38,17 @@ test('neither policy copy holds personal details or placeholders for them',()=>{
 
 test('policy claims match the manifest',()=>{
   const manifest=read('app/src/main/AndroidManifest.xml');
-  const usesPermission=name=>new RegExp('<uses-permission[^>]*android:name="'+name.replaceAll('.','\\.')+'"[^>]*>');
-  assert.doesNotMatch(manifest,usesPermission('android.permission.INTERNET'),
-    'The policy says Glimpse never goes online, so the manifest must not ask for INTERNET');
-  const networkState=manifest.match(usesPermission('android.permission.ACCESS_NETWORK_STATE'));
-  assert.ok(networkState,'The manifest must remove the ACCESS_NETWORK_STATE permission that Media3 adds');
-  assert.match(networkState[0],/tools:node="remove"/,'ACCESS_NETWORK_STATE must be removed with tools:node="remove"');
+  const usesPermissions=name=>manifest.match(
+    new RegExp('<uses-permission[^>]*android:name="'+name.replaceAll('.','\\.')+'"[^>]*>','g'))||[];
+  const assertOnlyRemoved=(name,reason)=>{
+    const elements=usesPermissions(name);
+    assert.ok(elements.length>0,'The manifest must remove '+name+' with tools:node="remove": '+reason);
+    for (const element of elements)
+      assert.match(element,/tools:node="remove"/,'The manifest must not ask for '+name+': '+reason);
+  };
+  assertOnlyRemoved('android.permission.INTERNET',
+    'the policy says Glimpse never goes online, and removing it stops a library from adding it back');
+  assertOnlyRemoved('android.permission.ACCESS_NETWORK_STATE','Media3 adds it, but Glimpse never goes online');
   assert.match(manifest,/<meta-data[^>]*android:name="android\.webkit\.WebView\.MetricsOptOut"[^>]*android:value="true"[^>]*>/,
     'The policy says WebView usage statistics are off, so MetricsOptOut must be true');
 });
