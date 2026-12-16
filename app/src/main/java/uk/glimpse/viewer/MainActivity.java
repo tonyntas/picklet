@@ -27,6 +27,9 @@ public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net", ROOT="https://"+HOST+"/";
     private static final String TAG="Glimpse", PREFERENCES="settings", AUTOPLAY="autoplay";
     private static final String NO_CLIP="";
+    private static final Set<String> PAGE_ASSETS=Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "index.html","style.css","album.js","common.js","state.js","bridge.js",
+            "media.js","reader.js","grid.js","panels.js","main.js")));
     private ExoPlayer player;
     private android.widget.FrameLayout movie;
     private String currentClip=NO_CLIP;
@@ -40,7 +43,7 @@ public final class MainActivity extends Activity {
         if(!currentClip.isEmpty()) {
             String closed=currentClip;
             currentClip=NO_CLIP;
-            if(web!=null) web.evaluateJavascript("typeof clipClosed==='function' && clipClosed("+JSONObject.quote(closed)+")",null);
+            if(web!=null) web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.clipClosed("+JSONObject.quote(closed)+")",null);
         }
     }
     private void stopClip(String clip) {
@@ -98,11 +101,12 @@ public final class MainActivity extends Activity {
     }
     private void moveFromClip(int direction) {
         closeMovie();
-        if(web!=null) web.evaluateJavascript("typeof go==='function' && go(position+("+direction+"))",null);
+        if(web!=null) web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.move("+direction+")",null);
     }
     private void unavailable() {
         closeMovie();
-        if(web!=null) web.evaluateJavascript("tip('This clip cannot be played on this device')",null);
+        if(web!=null) web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.showTip("+
+                JSONObject.quote("This clip cannot be played on this device")+")",null);
     }
     private WebView web;
     private final PhotosHttp http=new PhotosHttp();
@@ -208,7 +212,7 @@ public final class MainActivity extends Activity {
     }
 
     private void collectionChanged(boolean picked) {
-        if(web!=null) web.evaluateJavascript("typeof collectionChanged==='function' && collectionChanged("+picked+")",null);
+        if(web!=null) web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.collectionChanged("+picked+")",null);
     }
 
     private static boolean photoPickerAvailable() {
@@ -316,7 +320,7 @@ public final class MainActivity extends Activity {
     private void publishSafeArea() {
         if(web==null) return;
         float density=getResources().getDisplayMetrics().density;
-        web.evaluateJavascript("typeof setSafeArea==='function' && setSafeArea("+
+        web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.setSafeArea("+
                 safeTop/density+","+safeRight/density+","+safeBottom/density+","+safeLeft/density+")",null);
     }
 
@@ -348,7 +352,7 @@ public final class MainActivity extends Activity {
         super.onNewIntent(intent);
         if (!Intent.ACTION_SEND.equals(intent.getAction()) &&
                 !Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) return;
-        web.evaluateJavascript("typeof reading==='boolean' && !reading && !source", allowed->{
+        web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.canAcceptShare()", allowed->{
             if (web==null) return;
             if (!"true".equals(allowed)) {
                 android.widget.Toast.makeText(this,"End this session before sharing another set.",android.widget.Toast.LENGTH_SHORT).show();
@@ -370,7 +374,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if(player!=null) {closeMovie();return;}
-        if(web!=null) web.evaluateJavascript("typeof handleBack==='function' && handleBack()",null);
+        if(web!=null) web.evaluateJavascript("window.GlimpseBridge&&GlimpseBridge.handleBack()",null);
     }
     private void requestExit(){
         if (isFinishing()) return;
@@ -425,9 +429,10 @@ public final class MainActivity extends Activity {
     }
     private WebResourceResponse serve(Uri u) throws Exception {
         String path=u.getPath();
-        if ("/index.html".equals(path) || "/style.css".equals(path) || "/viewer.js".equals(path) || "/album.js".equals(path)) {
-            String mime=path.endsWith(".js")?"application/javascript":path.endsWith(".css")?"text/css":"text/html";
-            return response(mime,200,getAssets().open(path.substring(1)));
+        if (path!=null && path.startsWith("/") && PAGE_ASSETS.contains(path.substring(1))) {
+            String asset=path.substring(1);
+            String mime=asset.endsWith(".js")?"application/javascript":asset.endsWith(".css")?"text/css":"text/html";
+            return response(mime,200,getAssets().open(asset));
         }
         if ("/init".equals(path)) {
             String message;

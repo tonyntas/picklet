@@ -30,6 +30,9 @@ async function run() {
     if(!ok) throw Error(title);
     results.push('PASS  '+title);
   }
+  const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
+  check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
+    bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');

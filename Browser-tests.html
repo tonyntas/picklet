@@ -300,81 +300,111 @@ const Album = (() => {
 })();
 if (typeof module !== 'undefined') module.exports=Album;
 
-</script><script>
+</script>
+<script>
 'use strict';
 if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren=function(...nodes){ this.textContent=""; this.append(...nodes); };
 const $=id=>document.getElementById(id);
-const android=location.origin==='https://appassets.androidplatform.net';
-const count=n=>n.toLocaleString('en-GB');
+const count=number=>number.toLocaleString('en-GB');
+const itemCount=number=>count(number)+' item'+(number===1?'':'s');
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-const say=s=>{$('notice').textContent=s;$('notice').hidden=!s;};
+const say=text=>{$('notice').textContent=text;$('notice').hidden=!text;};
+function tip(text) {
+  clearTimeout(tipTimer);
+  $('hint').textContent=text;$('hint').hidden=!text;
+  if(text) tipTimer=setTimeout(()=>$('hint').hidden=true,2200);
+}
+
+</script>
+<script>
+'use strict';
 let items=[],position=0,grid=false,session=0,controller,source,ready=false,reading=false;
 let complete=false,busy=false,lastCheck=0,watcher,tipTimer,holdTimer,drawTimer;
-let pointers=new Map(), zoom=1,x=0,y=0,startPoint,pinch,lastTap=null;
+let pointers=new Map(),zoom=1,x=0,y=0,startPoint,pinch,lastTap=null;
 const cache=new Map();
-const launch=new URLSearchParams(location.search);
-const appVersion=launch.get('version');
-if(appVersion) $('version').textContent='v'+appVersion;
 let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home';
-function setSafeArea(top,right,bottom,left) {
-  const style=document.documentElement.style;
-  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
-  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
-}
-function showSystemBars(visible) {
-  if(android) fetch('/system-bars?visible='+(visible?'1':'0')).catch(()=>{});
-}
-function show(panel) {
-  currentPanel=panel;
-  $('landing').hidden=panel==='reader';
-  $('reader').hidden=panel!=='reader';
-  for(const name of ['home','guide','review','settings']) $(name).hidden=name!==panel;
-  $('help').hidden=panel!=='home';
-  $('settingsButton').hidden=!android || (panel!=='home' && panel!=='review');
-  showSystemBars(panel!=='reader');
-  say('');window.scrollTo(0,0);
-}
-function openSettings() {
-  panelBeforeSettings=currentPanel;
-  $('autoplay').checked=autoplay;
-  show('settings');
-}
-$('settingsButton').onclick=openSettings;
-$('settingsDone').onclick=()=>show(panelBeforeSettings);
-$('autoplay').onchange=e=>{
-  autoplay=e.target.checked;
-  fetch('/preferences?autoplay='+(autoplay?'1':'0'),{cache:'no-store'}).catch(()=>{});
+let detailImage=null;
+let savedSet=[],savedPosition=0;
+let newSetTimer=null,positionTimer=null;
+
+</script>
+<script>
+'use strict';
+const Native={
+  onDevice:location.origin==='https://appassets.androidplatform.net',
+  async initialise() {
+    return (await fetch('/init',{cache:'no-store'})).json();
+  },
+  async preferences() {
+    return (await fetch('/preferences',{cache:'no-store'})).json();
+  },
+  savePreferences(autoplay) {
+    fetch('/preferences?autoplay='+(autoplay?'1':'0'),{cache:'no-store'}).catch(()=>{});
+  },
+  setSystemBarsVisible(visible) {
+    fetch('/system-bars?visible='+(visible?'1':'0')).catch(()=>{});
+  },
+  async isMotion(item) {
+    const response=await fetch('/motion?index='+item.local+'&set='+(item.generation||0));
+    return await response.text()==='1';
+  },
+  play(clip,mode,clipId) {
+    const request=new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
+    if(!clip.src) request.set('set',String(clip.generation||0));
+    request.set('mode',mode);
+    request.set('clip',clipId);
+    location.href='/play?'+request;
+  },
+  stopClip(clipId) {
+    fetch('/stop?clip='+encodeURIComponent(clipId)).catch(()=>{});
+  },
+  stopAll() {
+    fetch('/stop').catch(()=>{});
+  },
+  savePosition(index) {
+    fetch('/position?index='+index,{cache:'no-store'}).catch(()=>{});
+  },
+  clearSet() {
+    return fetch('/clear',{cache:'no-store'});
+  },
+  discardBatch() {
+    return fetch('/discard',{cache:'no-store'});
+  },
+  async fetchAlbumData(request,signal) {
+    const response=await fetch('/data?'+new URLSearchParams(request),{signal,cache:'no-store'}).catch(()=>{throw Error('NETWORK');});
+    if(!response.ok) throw Error(response.status===403?'ACCESS':'NETWORK');
+    return response.text();
+  },
+  pick() {
+    location.href='/pick';
+  },
+  finish() {
+    location.href='/finish';
+  }
 };
-async function loadPreferences() {
-  try {
-    const preferences=await (await fetch('/preferences',{cache:'no-store'})).json();
-    autoplay=preferences.autoplay===true;
-  } catch { autoplay=false; }
-}
-function tip(s) {
-  clearTimeout(tipTimer);
-  $('hint').textContent=s;$('hint').hidden=!s;
-  if(s) tipTimer=setTimeout(()=>$('hint').hidden=true,2200);
-}
+
+</script>
+<script>
+'use strict';
 function imageURL(item,tile=false) {
   if (item.file) {
     if (!item.objectUrl) item.objectUrl=URL.createObjectURL(item.file);
     return item.objectUrl;
   }
-  const params=new URLSearchParams(item.src?{url:item.src}:{index:item.local});
-  if(item.video && item.local!=null)params.set('video','1');
+  const parameters=new URLSearchParams(item.src?{url:item.src}:{index:item.local});
+  if(item.video && item.local!=null) parameters.set('video','1');
   // Positions are reused by the next set, and the WebView may reuse a loaded picture for an identical address.
-  if(item.local!=null)params.set('set',String(item.generation||0));
-  if (tile) params.set('size','tile');
-  return '/image?'+params;
+  if(item.local!=null) parameters.set('set',String(item.generation||0));
+  if (tile) parameters.set('size','tile');
+  return '/image?'+parameters;
 }
 function classify(files) {
   const pairs=new Map();
-  const list=files.map((f,id)=>{
-    const name=f.name||'', mime=f.mime||'';
+  const list=files.map((entry,id)=>{
+    const name=entry.name||'', mime=entry.mime||'';
     const video=mime.startsWith('video/') || /\.(mp4|mov|3gp|webm|mkv|m4v|avi)$/i.test(name);
     const stem=name.toLowerCase().replace(/\.[^.]+$/,'');
-    const result={...f,id,video};
+    const result={...entry,id,video};
     if(stem && /\.(mov|heic|heif|jpe?g)$/i.test(name)) {
       if(!pairs.has(stem)) pairs.set(stem,[]);
       pairs.get(stem).push(result);
@@ -384,23 +414,22 @@ function classify(files) {
   // Never hide either file. Matching names are a hint, not a verified Live Photo ID.
   for (const group of pairs.values()) {
     if(group.length!==2 || group[0].video===group[1].video) continue;
-    const clip=group.find(a=>a.video);
-    if(/\.mov$/i.test(clip.name))group.find(a=>!a.video).paired=clip;
+    const clip=group.find(member=>member.video);
+    if(/\.mov$/i.test(clip.name)) group.find(member=>!member.video).paired=clip;
   }
   return list;
 }
-let detailImage=null;
-function chooseSet(list){
-  if(list.length<2) return direct(list);
-  clear();items=list;complete=true;show('review');updateReview();
-}
+
+</script>
+<script>
+'use strict';
 function clipClosed(clip) {
   if(activeClip===clip) activeClip=null;
 }
 // Each native clip carries an id so a late stop request cannot close the clip that replaced it.
 function stopNativeClip() {
   if(activeClip===null) return;
-  fetch('/stop?clip='+encodeURIComponent(activeClip)).catch(()=>{});
+  Native.stopClip(activeClip);
   activeClip=null;
 }
 function closeVideo() {
@@ -411,36 +440,32 @@ function closeVideo() {
     player.hidden=true;$('movieClose').hidden=true;
   }
 }
-function mediaControls(){
+function mediaControls() {
   const item=items[position];
   $('playClip').hidden=true;
   if(item.video || item.paired || item.motion) {
     $('playClip').textContent=item.video?'▶  Play video':item.paired?'▶  Paired clip':'▶  Motion';
     $('playClip').hidden=false;
     autoplayCurrent(item);
-  } else if(android && item.local!=null && !item.checked){
+  } else if(Native.onDevice && item.local!=null && !item.checked) {
     item.checked=true;
-    fetch('/motion?index='+item.local+'&set='+(item.generation||0)).then(r=>r.text()).then(t=>{
-      item.motion=t==='1';
-      if(item.motion && items[position]===item && !grid)mediaControls();
+    Native.isMotion(item).then(motion=>{
+      item.motion=motion;
+      if(item.motion && items[position]===item && !grid) mediaControls();
     }).catch(()=>{});
   }
 }
 function autoplayCurrent(item) {
-  if(!android || !autoplay || !ready || grid || autoplayed===item || items[position]!==item) return;
+  if(!Native.onDevice || !autoplay || !ready || grid || autoplayed===item || items[position]!==item) return;
   autoplayed=item;
   playCurrent();
 }
 function playCurrent() {
   const item=items[position],clip=item.paired||item;
-  if(android) {
+  if(Native.onDevice) {
     stopNativeClip();
     activeClip=String(++clipCount);
-    const request=new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
-    if(!clip.src)request.set('set',String(clip.generation||0));
-    request.set('mode',item.video?'video':'motion');
-    request.set('clip',activeClip);
-    location.href='/play?'+request;
+    Native.play(clip,item.video?'video':'motion',activeClip);
     return;
   }
   const player=$('movie');
@@ -448,10 +473,8 @@ function playCurrent() {
   player.src=imageURL(clip);
   player.play().catch(()=>{closeVideo();tip('Video format unavailable in this browser');});
 }
-$('playClip').onclick=playCurrent;
-$('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
-function detail(){
-  if(!android || zoom<=1 || detailImage || !ready || items[position]?.video)return;
+function detail() {
+  if(!Native.onDevice || zoom<=1 || detailImage || !ready || items[position]?.video) return;
   const item=items[position], full=new Image();
   detailImage=full;
   full.onload=()=>{
@@ -461,186 +484,8 @@ function detail(){
   };
   full.src=imageURL(item,false)+'&size=detail';
 }
-
-function clearImages() {
-  $('frame').replaceChildren();$('samples').replaceChildren();$('rail').replaceChildren();
-  for (const img of cache.values()) img.removeAttribute('src');
-  cache.clear();
-  for (const item of items) if(item.objectUrl) URL.revokeObjectURL(item.objectUrl);
-}
-function clear() {
-  closeVideo();detailImage=null;autoplayed=null;
-  $('playClip').hidden=$('preparing').hidden=$('visitOnly').hidden=$('addMore').hidden=true;
-  session++;
-  controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
-  $('exit').classList.remove('holding');clearImages();items=[];source=null;complete=busy=reading=grid=ready=false;
-  $('url').value='';$('files').value='';lastTap=null;pointers.clear();tip('');
-  $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
-  $('viewIcon').setAttribute('href','#gridIcon');$('toggle').setAttribute('aria-label','All pictures');
-}
-let savedSet=[],savedPosition=0;
-const itemCount=n=>count(n)+' item'+(n===1?'':'s');
-function home() { clear();show('home');renderResume(); }
-function renderResume() {
-  const hasSet=savedSet.length>0;
-  $('continue').hidden=$('newSet').hidden=!hasSet;
-  $('openLabel').textContent=hasSet?'Add photos and videos':'Choose photos and videos';
-  resetNewSet();
-  if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
-  $('open').classList.toggle('primary',!hasSet);
-}
-function reviewSet(list,visitOnly) {
-  clear();items=list;complete=true;show('review');updateReview();
-  $('visitOnly').hidden=!visitOnly;
-  $('visitOnly').textContent=visitOnly===1?'1 shared item will need sharing again next time':
-    count(visitOnly)+' shared items will need sharing again next time';
-  $('addMore').hidden=!android;
-}
-// A share or a pick lands on review so the parent can add more. A plain launch offers to continue.
-function showCollection(data,picked) {
-  savedSet=classify(data.media||[]);
-  for(const item of savedSet) item.generation=data.generation||0;
-  savedPosition=Math.max(0,Math.min(data.position||0,savedSet.length-1));
-  const arrived=picked || data.shared>0;
-  if(arrived && savedSet.length) reviewSet(savedSet,data.visitOnly||0);
-  else {
-    home();
-    if(arrived) say('No supported media were found in this selection.');
-  }
-  if(data.lost>0) say(data.lost===1?'1 item is no longer available and was removed from the set.':
-    count(data.lost)+' items are no longer available and were removed from the set.');
-}
-async function collectionChanged(picked) {
-  try {
-    const data=await (await fetch('/init',{cache:'no-store'})).json();
-    if(data.error) throw Error('FORMAT');
-    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
-    showCollection(data,picked);
-  } catch(e) { fail(e); }
-}
-function continueViewing() {
-  clear();items=savedSet;complete=true;begin(savedPosition);
-}
-let newSetTimer=null;
-function resetNewSet() {
-  clearTimeout(newSetTimer);newSetTimer=null;
-  $('newSet').textContent='Start a new set';
-}
-// Clearing hands every item's access back to Android and cannot be undone, so it takes a second tap.
-function startNewSet() {
-  if(!newSetTimer) {
-    $('newSet').textContent='Tap again to remove all '+itemCount(savedSet.length);
-    newSetTimer=setTimeout(resetNewSet,4000);
-    return;
-  }
-  resetNewSet();
-  if(!android) { savedSet=[];savedPosition=0;home();return; }
-  fetch('/clear',{cache:'no-store'}).then(()=>collectionChanged(false)).then(()=>{location.href='/pick';}).catch(()=>{});
-}
-// The batch is saved as soon as it arrives, so cancelling the review must take it out again.
-function cancelReview() {
-  if(!android || items!==savedSet) return home();
-  fetch('/discard',{cache:'no-store'}).then(()=>collectionChanged(false)).catch(()=>home());
-}
-function end() {
-  if(android) location.href='/finish';
-  else home();
-}
-function fail(e) {
-  const locked=reading;
-  if(locked && android) fetch('/stop').catch(()=>{});
-  clear();
-  const message = {
-    LINK:'Use a single Google Photos shared album link.',
-    ACCESS:'This album is no longer available. Check link sharing in Google Photos.',
-    EMPTY:'No supported media were found in this selection.',
-    CHANGE:'The album has changed. Ask a parent to open it again.',
-    NETWORK:'Could not check this album. Check your connection and open it again.',
-    FORMAT:'The full album could not be verified. Try sharing the pictures directly.'
-  }[e.message] || 'Could not open this selection. Please try again.';
-  if(locked) {
-    reading=true;show('reader');$('bottom').hidden=true;$('toggle').hidden=true;$('index').textContent='Viewing paused';
-    $('missing').textContent=message;$('missing').hidden=false;return;
-  }
-  show('home');say(message);
-}
-async function transport(req,signal) {
-  if(!android) throw Error('NETWORK');
-  const r=await fetch('/data?'+new URLSearchParams(req),{signal,cache:'no-store'}).catch(()=>{throw Error('NETWORK');});
-  if (!r.ok) throw Error(r.status===403?'ACCESS':'NETWORK');
-  return r.text();
-}
-function updateReview() {
-  $('total').textContent=items.length?count(items.length)+' item'+(items.length===1?'':'s'):'Opening album…';
-  $('details').textContent=complete?'This set is ready. Only these items will appear.':
-    'More photos are loading. You can start now or wait for the whole album.';
-  $('start').disabled=!items.length;
-  $('refresh').hidden=!complete||!source;
-  $('preparing').hidden=true;
-  if(!$('samples').childElementCount) for(const item of items.slice(0,3)) $('samples').append(sample(item));
-}
-function videoLabel() {
-  const label=document.createElement('span');label.textContent='▶ Video';
-  return label;
-}
-function sample(item) {
-  if(item.video && item.file) return videoLabel();
-  const img=new Image();img.alt='';
-  if(item.video) img.onerror=()=>img.replaceWith(videoLabel());
-  img.src=imageURL(item,true);
-  return img;
-}
-async function loadAlbum(input) {
-  const before=items.map(item=>item.id);
-  clear();
-  const sid=session;controller=new AbortController();source=input;
-  show('review');updateReview();
-  try {
-    for await(const batch of Album.pages(input,transport,controller.signal)) {
-      if (sid!==session) return;
-      items.push(...batch.items);complete=batch.done;
-      if (complete && !items.length) throw Error('EMPTY');
-      if (reading) { counter();if(grid) renderGrid(); }
-      else updateReview();
-      if (batch.page===1) await nextFrame();
-    }
-    if (sid!==session) return;
-    if(!reading && before.length) {
-      const old=new Set(before), now=new Set(items.map(a=>a.id));
-      const added=items.filter(a=>!old.has(a.id)).length,removed=before.filter(id=>!now.has(id)).length;
-      $('details').textContent=count(added)+' added · '+count(removed)+' removed. Check the selection before handing over.';
-    }
-    lastCheck=Date.now();
-  } catch(e) { if(sid===session) fail(e); }
-}
-// Re-check access on return and periodically. Changed or unverifiable sessions stop.
-// Only the parent's initial load can extend an album as pages arrive.
-async function verify() {
-  if(!reading || !source || !complete || busy || document.hidden) return;
-  const sid=session;
-  busy=true;
-  try {
-    let index=0;
-    for await(const batch of Album.pages(source,transport,controller.signal)) {
-      if (sid!==session) return;
-      for (const item of batch.items) {
-        if (items[index]?.id!==item.id) throw Error('CHANGE');
-        items[index++].src=item.src;
-      }
-    }
-    if(index!==items.length) throw Error('CHANGE');
-    lastCheck=Date.now();
-  } catch(e) { if(sid===session) fail(e); }
-  finally { if(sid===session) busy=false; }
-}
-// The WebView can drop decoded tiles while the screen is locked, so rebuild them on return.
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) return sendPosition();
-  if(grid) { $('rail').replaceChildren();renderGrid(); }
-  if(Date.now()-lastCheck>15000) verify();
-});
 function begin(start=0) {
-  if(!items.length)return;
+  if(!items.length) return;
   reading=ready=true;position=Math.max(0,Math.min(start,items.length-1));
   $('samples').replaceChildren();
   $('missing').textContent='Picture unavailable';$('toggle').hidden=false;
@@ -660,40 +505,40 @@ function counter() {
 }
 function transform() {
   detail();
-  const img=$('frame').firstChild;if(!img)return;
-  const f=$('frame'),w=f.clientWidth,h=f.clientHeight;
-  const iw=img.naturalWidth||w,ih=img.naturalHeight||h, fit=Math.min(w/iw,h/ih);
-  const mx=Math.max(0,(iw*fit*zoom-w)/2),my=Math.max(0,(ih*fit*zoom-h)/2);
-  x=Math.min(mx,Math.max(-mx,x));y=Math.min(my,Math.max(-my,y));
-  img.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
+  const image=$('frame').firstChild;if(!image) return;
+  const frame=$('frame'),width=frame.clientWidth,height=frame.clientHeight;
+  const imageWidth=image.naturalWidth||width,imageHeight=image.naturalHeight||height;
+  const fit=Math.min(width/imageWidth,height/imageHeight);
+  const limitX=Math.max(0,(imageWidth*fit*zoom-width)/2),limitY=Math.max(0,(imageHeight*fit*zoom-height)/2);
+  x=Math.min(limitX,Math.max(-limitX,x));y=Math.min(limitY,Math.max(-limitY,y));
+  image.style.transform='translate('+x+'px,'+y+'px) scale('+zoom+')';
 }
 function paint() {
   detailImage=null;closeVideo();autoplayed=null;
   rememberPosition();
   zoom=1;x=y=0;counter();mediaControls();
-  for (const [key,img] of cache) if(Math.abs(key-position)>1) {
-    img.removeAttribute('src');cache.delete(key);
+  for (const [key,image] of cache) if(Math.abs(key-position)>1) {
+    image.removeAttribute('src');cache.delete(key);
   }
   $('missing').hidden=true;
-  for (const i of [position,position+1,position-1]) {
-    if(!items[i])continue;
-    let img=cache.get(i);
-    if(!img) {
-      img=new Image();img.alt='Picture '+(i+1);img.decoding='async';
-      img.onerror=()=>{if(cache.get(i)===img && position===i && !items[i].video) showMissing();};
-      img.onload=()=>{if(position===i)transform();};
-      if(!(items[i].file && items[i].video))img.src=imageURL(items[i]);
-      else img.alt='';
-      cache.set(i,img);
+  for (const index of [position,position+1,position-1]) {
+    if(!items[index]) continue;
+    let image=cache.get(index);
+    if(!image) {
+      image=new Image();image.alt='Picture '+(index+1);image.decoding='async';
+      image.onerror=()=>{if(cache.get(index)===image && position===index && !items[index].video) showMissing();};
+      image.onload=()=>{if(position===index) transform();};
+      if(!(items[index].file && items[index].video)) image.src=imageURL(items[index]);
+      else image.alt='';
+      cache.set(index,image);
     }
-    if(i===position) {
-      $('frame').replaceChildren(img);transform();
-      if(img.complete && !img.naturalWidth && !items[i].video) showMissing();
+    if(index===position) {
+      $('frame').replaceChildren(image);transform();
+      if(image.complete && !image.naturalWidth && !items[index].video) showMissing();
     }
   }
 }
 // Album sessions are online and re-read each time, so only the saved set keeps its place.
-let positionTimer=null;
 function rememberPosition() {
   if(items!==savedSet) return;
   savedPosition=position;
@@ -704,132 +549,373 @@ function rememberPosition() {
 function sendPosition() {
   if(positionTimer===null) return;
   clearTimeout(positionTimer);positionTimer=null;
-  if(android) fetch('/position?index='+savedPosition,{cache:'no-store'}).catch(()=>{});
+  if(Native.onDevice) Native.savePosition(savedPosition);
 }
 function showMissing() {
   $('missing').textContent=navigator.onLine===false?'Not available offline':'Picture unavailable';
   $('missing').hidden=false;
 }
-function go(n) { if(ready && n>=0 && n<items.length && n!==position){position=n;paint();} }
+function go(index) { if(ready && index>=0 && index<items.length && index!==position){position=index;paint();} }
+function startGesture(event) {
+  if (!ready) return;
+  $('stage').setPointerCapture(event.pointerId);
+  const point={x:event.clientX,y:event.clientY};pointers.set(event.pointerId,point);
+  if(pointers.size===1) startPoint={...point,panX:x,panY:y};
+  else {
+    startPoint=null;lastTap=null;
+    const [first,second]=pointers.values();pinch=zoom/Math.max(1,Math.hypot(first.x-second.x,first.y-second.y));
+  }
+}
+function moveGesture(event) {
+  if(!pointers.has(event.pointerId)) return;
+  pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(pointers.size>=2) {
+    const [first,second]=pointers.values();
+    zoom=Math.min(4,Math.max(1,pinch*Math.hypot(first.x-second.x,first.y-second.y)));transform();
+  } else if(startPoint && zoom>1) {
+    x=startPoint.panX+event.clientX-startPoint.x;y=startPoint.panY+event.clientY-startPoint.y;transform();
+  }
+}
+function cancelGesture(event) {
+  pointers.delete(event.pointerId);startPoint=null;
+}
+function endGesture(event) {
+  pointers.delete(event.pointerId);
+  if(!ready || !startPoint) return;
+  const deltaX=event.clientX-startPoint.x,deltaY=event.clientY-startPoint.y;
+  startPoint=null;
+  if(zoom===1 && Math.abs(deltaX)>38 && Math.abs(deltaX)>Math.abs(deltaY)) {lastTap=null;go(position-Math.sign(deltaX));return;}
+  if(Math.hypot(deltaX,deltaY)>12) return;
+  if(lastTap && Date.now()-lastTap.time<330 && Math.hypot(lastTap.x-event.clientX,lastTap.y-event.clientY)<50) {
+    zoom=zoom>1?1:2.5;x=(innerWidth/2-event.clientX)*(zoom-1);y=(innerHeight/2-event.clientY)*(zoom-1);
+    transform();lastTap=null;
+  } else lastTap={time:Date.now(),x:event.clientX,y:event.clientY};
+  $('reader').classList.toggle('clean');
+}
+function startExitHold(event) {
+  clearTimeout(holdTimer);$('exit').setPointerCapture(event.pointerId);
+  $('exit').classList.add('holding');tip('Hold for 2 seconds to finish');
+  holdTimer=setTimeout(()=>{ $('exit').classList.remove('holding');end(); },2000);
+}
+function cancelExitHold() {
+  clearTimeout(holdTimer);$('exit').classList.remove('holding');
+}
+
+</script>
+<script>
+'use strict';
 function geometry() {
-  const width=$('tiles').clientWidth-8,cols=Math.max(3,Math.floor(width/125));
-  return {cols,step:width/cols};
+  const width=$('tiles').clientWidth-8,columns=Math.max(3,Math.floor(width/125));
+  return {columns,step:width/columns};
 }
 function renderGrid() {
   if(!grid || !ready) return;
-  const {cols,step}=geometry(), tiles=$('tiles'),rail=$('rail');
-  if(step<=0)return;
-  const start=Math.max(0,Math.floor(tiles.scrollTop/step)-1)*cols;
-  const stop=Math.min(items.length,(Math.ceil((tiles.scrollTop+tiles.clientHeight)/step)+1)*cols);
-  rail.style.height=Math.ceil(items.length/cols)*step+'px';
+  const {columns,step}=geometry(), tiles=$('tiles'),rail=$('rail');
+  if(step<=0) return;
+  const start=Math.max(0,Math.floor(tiles.scrollTop/step)-1)*columns;
+  const stop=Math.min(items.length,(Math.ceil((tiles.scrollTop+tiles.clientHeight)/step)+1)*columns);
+  rail.style.height=Math.ceil(items.length/columns)*step+'px';
   const visible=new Map();
-  for (const b of [...rail.children]) {
-    const i=Number(b.dataset.i);
-    if(i<start || i>=stop) b.remove();
-    else visible.set(i,b);
+  for (const button of [...rail.children]) {
+    const index=Number(button.dataset.index);
+    if(index<start || index>=stop) button.remove();
+    else visible.set(index,button);
   }
-  for(let i=start;i<stop;i++){
-    let b=visible.get(i);
-    if(!b){
-      b=document.createElement('button');b.dataset.i=i;
-      const img=new Image(),num=document.createElement('span');
-      img.alt='';if(!(items[i].video && items[i].file))img.src=imageURL(items[i],true);num.textContent=(items[i].video?'▶  ':'')+count(i+1);
-      b.append(img,num);b.className=i===position?'active':'';
-      b.onclick=()=>{position=i;toggleGrid();};
-      rail.append(b);
+  for(let index=start;index<stop;index++) {
+    let button=visible.get(index);
+    if(!button) {
+      button=document.createElement('button');button.dataset.index=index;
+      const image=new Image(),label=document.createElement('span');
+      image.alt='';if(!(items[index].video && items[index].file)) image.src=imageURL(items[index],true);
+      label.textContent=(items[index].video?'▶  ':'')+count(index+1);
+      button.append(image,label);button.className=index===position?'active':'';
+      button.onclick=()=>{position=index;toggleGrid();};
+      rail.append(button);
     }
-    b.style.cssText='width:'+(step-5)+'px;height:'+(step-5)+'px;left:'+(i%cols*step)+'px;top:'+Math.floor(i/cols)*step+'px';
+    button.style.cssText='width:'+(step-5)+'px;height:'+(step-5)+'px;left:'+(index%columns*step)+'px;top:'+Math.floor(index/columns)*step+'px';
   }
 }
-function toggleGrid(){
-  if(!ready)return;
-  grid=!grid;if(grid){closeVideo();$('playClip').hidden=true;detailImage=null;}$('reader').classList.remove('clean');$('tiles').hidden=!grid;$('stage').hidden=grid;$('bottom').hidden=grid;
+function toggleGrid() {
+  if(!ready) return;
+  grid=!grid;
+  if(grid) {closeVideo();$('playClip').hidden=true;detailImage=null;}
+  $('reader').classList.remove('clean');$('tiles').hidden=!grid;$('stage').hidden=grid;$('bottom').hidden=grid;
   $('viewIcon').setAttribute('href',grid?'#photoIcon':'#gridIcon');
   $('toggle').setAttribute('aria-label',grid?'Back to picture':'All pictures');
   if(grid) {
-    counter();renderGrid();const {cols,step}=geometry();
-    $('tiles').scrollTop=Math.floor(position/cols)*step;renderGrid();
+    counter();renderGrid();const {columns,step}=geometry();
+    $('tiles').scrollTop=Math.floor(position/columns)*step;renderGrid();
   } else { $('rail').replaceChildren();paint(); }
 }
-$('tiles').onscroll=()=>{ cancelAnimationFrame(drawTimer);drawTimer=requestAnimationFrame(renderGrid); };
-window.onresize=()=>grid?renderGrid():transform();
-$('toggle').onclick=toggleGrid;
-$('next').onclick=()=>go(position+1);$('prev').onclick=()=>go(position-1);
-$('seek').oninput=e=>go(+e.target.value-1);
-$('stage').onpointerdown=e=>{
-  if (!ready)return;
-  $('stage').setPointerCapture(e.pointerId);
-  const p={x:e.clientX,y:e.clientY};pointers.set(e.pointerId,p);
-  if(pointers.size===1) startPoint={...p,ox:x,oy:y};
+
+</script>
+<script>
+'use strict';
+function show(panel) {
+  currentPanel=panel;
+  $('landing').hidden=panel==='reader';
+  $('reader').hidden=panel!=='reader';
+  for(const name of ['home','guide','review','settings']) $(name).hidden=name!==panel;
+  $('help').hidden=panel!=='home';
+  $('settingsButton').hidden=!Native.onDevice || (panel!=='home' && panel!=='review');
+  if(Native.onDevice) Native.setSystemBarsVisible(panel!=='reader');
+  say('');window.scrollTo(0,0);
+}
+function openSettings() {
+  panelBeforeSettings=currentPanel;
+  $('autoplay').checked=autoplay;
+  show('settings');
+}
+function changeAutoplay(event) {
+  autoplay=event.target.checked;
+  Native.savePreferences(autoplay);
+}
+async function loadPreferences() {
+  try {
+    const preferences=await Native.preferences();
+    autoplay=preferences.autoplay===true;
+  } catch { autoplay=false; }
+}
+function chooseSet(list) {
+  if(list.length<2) return direct(list);
+  clear();items=list;complete=true;show('review');updateReview();
+}
+function chooseFiles(files) {
+  chooseSet(classify([...files].filter(file=>/^(image|video)\//i.test(file.type)).map(file=>({file,name:file.name,mime:file.type}))));
+}
+function clearImages() {
+  $('frame').replaceChildren();$('samples').replaceChildren();$('rail').replaceChildren();
+  for (const image of cache.values()) image.removeAttribute('src');
+  cache.clear();
+  for (const item of items) if(item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+}
+function clear() {
+  closeVideo();detailImage=null;autoplayed=null;
+  $('playClip').hidden=$('preparing').hidden=$('visitOnly').hidden=$('addMore').hidden=true;
+  session++;
+  controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
+  $('exit').classList.remove('holding');clearImages();items=[];source=null;complete=busy=reading=grid=ready=false;
+  $('url').value='';$('files').value='';lastTap=null;pointers.clear();tip('');
+  $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
+  $('viewIcon').setAttribute('href','#gridIcon');$('toggle').setAttribute('aria-label','All pictures');
+}
+function home() { clear();show('home');renderResume(); }
+function renderResume() {
+  const hasSet=savedSet.length>0;
+  $('continue').hidden=$('newSet').hidden=!hasSet;
+  $('openLabel').textContent=hasSet?'Add photos and videos':'Choose photos and videos';
+  resetNewSet();
+  if(hasSet) $('continueViewing').textContent='Continue viewing · '+itemCount(savedSet.length)+' · picture '+count(savedPosition+1);
+  $('open').classList.toggle('primary',!hasSet);
+}
+function reviewSet(list,visitOnly) {
+  clear();items=list;complete=true;show('review');updateReview();
+  $('visitOnly').hidden=!visitOnly;
+  $('visitOnly').textContent=visitOnly===1?'1 shared item will need sharing again next time':
+    count(visitOnly)+' shared items will need sharing again next time';
+  $('addMore').hidden=!Native.onDevice;
+}
+// A share or a pick lands on review so the parent can add more. A plain launch offers to continue.
+function showCollection(data,picked) {
+  savedSet=classify(data.media||[]);
+  for(const item of savedSet) item.generation=data.generation||0;
+  savedPosition=Math.max(0,Math.min(data.position||0,savedSet.length-1));
+  const arrived=picked || data.shared>0;
+  if(arrived && savedSet.length) reviewSet(savedSet,data.visitOnly||0);
   else {
-    startPoint=null;lastTap=null;
-    const [a,b]=pointers.values();pinch=zoom/Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+    home();
+    if(arrived) say('No supported media were found in this selection.');
   }
-};
-$('stage').onpointermove=e=>{
-  if(!pointers.has(e.pointerId))return;
-  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size>=2){
-    const [a,b]=pointers.values();zoom=Math.min(4,Math.max(1,pinch*Math.hypot(a.x-b.x,a.y-b.y)));transform();
-  } else if(startPoint && zoom>1) {
-    x=startPoint.ox+e.clientX-startPoint.x;y=startPoint.oy+e.clientY-startPoint.y;transform();
+  if(data.lost>0) say(data.lost===1?'1 item is no longer available and was removed from the set.':
+    count(data.lost)+' items are no longer available and were removed from the set.');
+}
+async function collectionChanged(picked) {
+  try {
+    const data=await Native.initialise();
+    if(data.error) throw Error('FORMAT');
+    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
+    showCollection(data,picked);
+  } catch(error) { fail(error); }
+}
+function continueViewing() {
+  clear();items=savedSet;complete=true;begin(savedPosition);
+}
+function resetNewSet() {
+  clearTimeout(newSetTimer);newSetTimer=null;
+  $('newSet').textContent='Start a new set';
+}
+// Clearing hands every item's access back to Android and cannot be undone, so it takes a second tap.
+function startNewSet() {
+  if(!newSetTimer) {
+    $('newSet').textContent='Tap again to remove all '+itemCount(savedSet.length);
+    newSetTimer=setTimeout(resetNewSet,4000);
+    return;
   }
-};
-$('stage').onpointercancel=e=>{pointers.delete(e.pointerId);startPoint=null;};
-$('stage').onpointerup=e=>{
-  pointers.delete(e.pointerId);
-  if(!ready || !startPoint)return;
-  const dx=e.clientX-startPoint.x,dy=e.clientY-startPoint.y;
-  startPoint=null;
-  if(zoom===1 && Math.abs(dx)>38 && Math.abs(dx)>Math.abs(dy)) {lastTap=null;go(position-Math.sign(dx));return;}
-  if(Math.hypot(dx,dy)>12)return;
-  if(lastTap && Date.now()-lastTap.time<330 && Math.hypot(lastTap.x-e.clientX,lastTap.y-e.clientY)<50) {
-    zoom=zoom>1?1:2.5;x=(innerWidth/2-e.clientX)*(zoom-1);y=(innerHeight/2-e.clientY)*(zoom-1);
-    transform();lastTap=null;
-  } else lastTap={time:Date.now(),x:e.clientX,y:e.clientY};
-  $('reader').classList.toggle('clean');
-};
-$('exit').onpointerdown=e=>{
-  clearTimeout(holdTimer);$('exit').setPointerCapture(e.pointerId);
-  $('exit').classList.add('holding');tip('Hold for 2 seconds to finish');
-  holdTimer=setTimeout(()=>{ $('exit').classList.remove('holding');end(); },2000);
-};
-$('exit').onpointerup=$('exit').onpointercancel=$('exit').onlostpointercapture=()=>{
-  clearTimeout(holdTimer);$('exit').classList.remove('holding');
-};
-function handleBack(){
-  if(!$('movie').hidden)closeVideo();
+  resetNewSet();
+  if(!Native.onDevice) { savedSet=[];savedPosition=0;home();return; }
+  Native.clearSet().then(()=>collectionChanged(false)).then(()=>Native.pick()).catch(()=>{});
+}
+// The batch is saved as soon as it arrives, so cancelling the review must take it out again.
+function cancelReview() {
+  if(!Native.onDevice || items!==savedSet) return home();
+  Native.discardBatch().then(()=>collectionChanged(false)).catch(()=>home());
+}
+function end() {
+  if(Native.onDevice) Native.finish();
+  else home();
+}
+function fail(error) {
+  const locked=reading;
+  if(locked && Native.onDevice) Native.stopAll();
+  clear();
+  const message = {
+    LINK:'Use a single Google Photos shared album link.',
+    ACCESS:'This album is no longer available. Check link sharing in Google Photos.',
+    EMPTY:'No supported media were found in this selection.',
+    CHANGE:'The album has changed. Ask a parent to open it again.',
+    NETWORK:'Could not check this album. Check your connection and open it again.',
+    FORMAT:'The full album could not be verified. Try sharing the pictures directly.'
+  }[error.message] || 'Could not open this selection. Please try again.';
+  if(locked) {
+    reading=true;show('reader');$('bottom').hidden=true;$('toggle').hidden=true;$('index').textContent='Viewing paused';
+    $('missing').textContent=message;$('missing').hidden=false;return;
+  }
+  show('home');say(message);
+}
+async function transport(request,signal) {
+  if(!Native.onDevice) throw Error('NETWORK');
+  return Native.fetchAlbumData(request,signal);
+}
+function updateReview() {
+  $('total').textContent=items.length?itemCount(items.length):'Opening album…';
+  $('details').textContent=complete?'This set is ready. Only these items will appear.':
+    'More photos are loading. You can start now or wait for the whole album.';
+  $('start').disabled=!items.length;
+  $('refresh').hidden=!complete||!source;
+  $('preparing').hidden=true;
+  if(!$('samples').childElementCount) for(const item of items.slice(0,3)) $('samples').append(sample(item));
+}
+function videoLabel() {
+  const label=document.createElement('span');label.textContent='▶ Video';
+  return label;
+}
+function sample(item) {
+  if(item.video && item.file) return videoLabel();
+  const image=new Image();image.alt='';
+  if(item.video) image.onerror=()=>image.replaceWith(videoLabel());
+  image.src=imageURL(item,true);
+  return image;
+}
+function showPreparing(total) {
+  show('review');
+  $('preparing').hidden=false;
+  $('total').textContent='Preparing '+itemCount(total)+'…';
+  $('details').textContent='Reading your selection. Large selections can take a moment.';
+  $('start').disabled=true;$('refresh').hidden=true;
+}
+async function loadAlbum(input) {
+  const before=items.map(item=>item.id);
+  clear();
+  const loadSession=session;controller=new AbortController();source=input;
+  show('review');updateReview();
+  try {
+    for await(const batch of Album.pages(input,transport,controller.signal)) {
+      if (loadSession!==session) return;
+      items.push(...batch.items);complete=batch.done;
+      if (complete && !items.length) throw Error('EMPTY');
+      if (reading) { counter();if(grid) renderGrid(); }
+      else updateReview();
+      if (batch.page===1) await nextFrame();
+    }
+    if (loadSession!==session) return;
+    if(!reading && before.length) {
+      const previous=new Set(before), current=new Set(items.map(item=>item.id));
+      const added=items.filter(item=>!previous.has(item.id)).length,removed=before.filter(id=>!current.has(id)).length;
+      $('details').textContent=count(added)+' added · '+count(removed)+' removed. Check the selection before handing over.';
+    }
+    lastCheck=Date.now();
+  } catch(error) { if(loadSession===session) fail(error); }
+}
+// Re-check access on return and periodically. Changed or unverifiable sessions stop.
+// Only the parent's initial load can extend an album as pages arrive.
+async function verify() {
+  if(!reading || !source || !complete || busy || document.hidden) return;
+  const verifySession=session;
+  busy=true;
+  try {
+    let index=0;
+    for await(const batch of Album.pages(source,transport,controller.signal)) {
+      if (verifySession!==session) return;
+      for (const item of batch.items) {
+        if (items[index]?.id!==item.id) throw Error('CHANGE');
+        items[index++].src=item.src;
+      }
+    }
+    if(index!==items.length) throw Error('CHANGE');
+    lastCheck=Date.now();
+  } catch(error) { if(verifySession===session) fail(error); }
+  finally { if(verifySession===session) busy=false; }
+}
+
+</script>
+<script>
+'use strict';
+const launch=new URLSearchParams(location.search);
+const appVersion=launch.get('version');
+if(appVersion) $('version').textContent='v'+appVersion;
+function setSafeArea(top,right,bottom,left) {
+  const style=document.documentElement.style;
+  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
+  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
+}
+function handleBack() {
+  if(!$('movie').hidden) closeVideo();
   else if(grid) toggleGrid();
   else if(reading) { $('reader').classList.remove('clean');tip('Hold the padlock to finish'); }
   else if(!$('home').hidden) end();
   else home();
 }
-document.onkeydown=e=>{
-  if(e.key==='Escape') handleBack();
-  if (!ready || grid || e.target.id==='seek') return;
-  if(e.key==='ArrowLeft') go(position-1);
-  if(e.key==='ArrowRight')go(position+1);
-  if(e.key==='Home')go(0);
-  if(e.key==='End')go(items.length-1);
+$('settingsButton').onclick=openSettings;
+$('settingsDone').onclick=()=>show(panelBeforeSettings);
+$('autoplay').onchange=changeAutoplay;
+$('playClip').onclick=playCurrent;
+$('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
+// The WebView can drop decoded tiles while the screen is locked, so rebuild them on return.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) return sendPosition();
+  if(grid) { $('rail').replaceChildren();renderGrid(); }
+  if(Date.now()-lastCheck>15000) verify();
+});
+$('tiles').onscroll=()=>{ cancelAnimationFrame(drawTimer);drawTimer=requestAnimationFrame(renderGrid); };
+window.onresize=()=>grid?renderGrid():transform();
+$('toggle').onclick=toggleGrid;
+$('next').onclick=()=>go(position+1);$('prev').onclick=()=>go(position-1);
+$('seek').oninput=event=>go(+event.target.value-1);
+$('stage').onpointerdown=startGesture;
+$('stage').onpointermove=moveGesture;
+$('stage').onpointercancel=cancelGesture;
+$('stage').onpointerup=endGesture;
+$('exit').onpointerdown=startExitHold;
+$('exit').onpointerup=$('exit').onpointercancel=$('exit').onlostpointercapture=cancelExitHold;
+document.onkeydown=event=>{
+  if(event.key==='Escape') handleBack();
+  if (!ready || grid || event.target.id==='seek') return;
+  if(event.key==='ArrowLeft') go(position-1);
+  if(event.key==='ArrowRight') go(position+1);
+  if(event.key==='Home') go(0);
+  if(event.key==='End') go(items.length-1);
 };
 $('help').onclick=()=>show('guide');$('done').onclick=home;$('cancel').onclick=cancelReview;
 $('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=()=>begin(items===savedSet?savedPosition:0);
 $('continueViewing').onclick=continueViewing;
 $('newSet').onclick=startNewSet;
-$('addMore').onclick=()=>{location.href='/pick';};
-$('open').onclick=()=>{ if(android) location.href='/pick'; else $('files').click(); };
+$('addMore').onclick=()=>Native.pick();
+$('open').onclick=()=>{ if(Native.onDevice) Native.pick(); else $('files').click(); };
 $('openAlbum').onclick=()=>loadAlbum($('url').value);
-$('files').onchange=e=>chooseSet(classify([...e.target.files].filter(f=>/^(image|video)\//i.test(f.type)).map(file=>({file,name:file.name,mime:file.type}))));
-function showPreparing(total) {
-  show('review');
-  $('preparing').hidden=false;
-  $('total').textContent='Preparing '+count(total)+' item'+(total===1?'':'s')+'…';
-  $('details').textContent='Reading your selection. Large selections can take a moment.';
-  $('start').disabled=true;$('refresh').hidden=true;
-}
+$('files').onchange=event=>chooseFiles(event.target.files);
 async function init() {
-  if(!android) {
+  if(!Native.onDevice) {
     $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
     $('returnHome').onclick=home;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
@@ -844,6 +930,16 @@ async function init() {
   await loadPreferences();
   await collectionChanged(false);
 }
+// Native calls the page only through this object, so freezing it keeps that surface fixed.
+window.GlimpseBridge=Object.freeze({
+  collectionChanged:picked=>collectionChanged(picked),
+  clipClosed:clip=>clipClosed(clip),
+  setSafeArea:(top,right,bottom,left)=>setSafeArea(top,right,bottom,left),
+  move:direction=>go(position+direction),
+  showTip:text=>tip(text),
+  canAcceptShare:()=>!reading && !source,
+  handleBack:()=>handleBack()
+});
 init();
 
 </script>
@@ -907,6 +1003,9 @@ async function run() {
     if(!ok) throw Error(title);
     results.push('PASS  '+title);
   }
+  const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
+  check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
+    bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
