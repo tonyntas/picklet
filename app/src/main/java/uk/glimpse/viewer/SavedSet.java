@@ -22,36 +22,57 @@ final class SavedSet {
         }
     }
 
+    enum Status { MISSING, LOADED, UNREADABLE }
+
     private static final String HEADER="glimpse-set 1";
     private static final String POSITION="position ";
     private static final String SEPARATOR="\t";
+    private static final char REPLACEMENT_CHARACTER='\uFFFD';
 
     private final File file;
+    private final Status status;
     private final LinkedHashMap<String,Entry> entries=new LinkedHashMap<>();
     private List<Entry> ordered=Collections.emptyList();
     private int position;
 
-    private SavedSet(File file) {
+    private SavedSet(File file,Status status) {
         this.file=file;
+        this.status=status;
     }
 
     static SavedSet load(File file) {
-        SavedSet set=new SavedSet(file);
+        List<String> lines;
         try {
-            List<String> lines=Files.readAllLines(file.toPath(),StandardCharsets.UTF_8);
-            if(lines.size()<2 || !HEADER.equals(lines.get(0)) || !lines.get(1).startsWith(POSITION)) return set;
-            int savedPosition=Integer.parseInt(lines.get(1).substring(POSITION.length()));
-            for(String line : lines.subList(2,lines.size())) {
-                String[] fields=line.split(SEPARATOR,3);
-                if(fields.length==3 && !fields[2].isEmpty()) set.add(fields[2],fields[1],fields[0],true);
-            }
-            set.position(savedPosition);
-        } catch(IOException|RuntimeException unreadable) {
-            set.entries.clear();
-            set.reorder();
-            set.position=0;
+            lines=Files.readAllLines(file.toPath(),StandardCharsets.UTF_8);
+        } catch(NoSuchFileException missing) {
+            return new SavedSet(file,Status.MISSING);
+        } catch(IOException unreadable) {
+            return new SavedSet(file,Status.UNREADABLE);
         }
+        if(lines.isEmpty() || !HEADER.equals(lines.get(0))) return new SavedSet(file,Status.UNREADABLE);
+        SavedSet set=new SavedSet(file,Status.LOADED);
+        for(String line : lines.subList(Math.min(2,lines.size()),lines.size())) {
+            String[] fields=line.split(SEPARATOR,3);
+            if(fields.length!=3 || fields[2].isEmpty()) continue;
+            String uri=fields[2];
+            if(!set.entries.containsKey(uri)) set.entries.put(uri,new Entry(uri,clean(fields[1]),clean(fields[0]),true));
+        }
+        set.reorder();
+        set.position(lines.size()>1?savedPosition(lines.get(1)):0);
         return set;
+    }
+
+    private static int savedPosition(String line) {
+        if(!line.startsWith(POSITION)) return 0;
+        try {
+            return Integer.parseInt(line.substring(POSITION.length()));
+        } catch(NumberFormatException unparsable) {
+            return 0;
+        }
+    }
+
+    Status status() {
+        return status;
     }
 
     /** Returns 1 when the item is new. Picking an item that was only shared upgrades it to remembered. */
@@ -96,13 +117,12 @@ final class SavedSet {
     }
 
     /** Returns the remembered items so the caller can hand their access back to Android. */
-    List<String> clear() throws IOException {
+    List<String> clear() {
         List<String> remembered=new ArrayList<>();
         for(Entry entry : ordered) if(entry.remembered) remembered.add(entry.uri);
         entries.clear();
         reorder();
         position=0;
-        Files.deleteIfExists(file.toPath());
         return remembered;
     }
 
@@ -124,10 +144,6 @@ final class SavedSet {
         for(Entry entry : ordered) if(entry.remembered && !granted.contains(entry.uri)) lost.add(entry.uri);
         remove(lost);
         return lost.size();
-    }
-
-    void save() throws IOException {
-        write(file,serialise());
     }
 
     File file() {
@@ -162,6 +178,17 @@ final class SavedSet {
     }
 
     private static String clean(String value) {
-        return value==null?"":value.replaceAll("[\\t\\r\\n]+"," ");
+        if(value==null) return "";
+        // The UTF-8 encoder refuses unpaired surrogates, so one odd file name would make the whole set unsaveable.
+        StringBuilder cleaned=new StringBuilder(value.length());
+        for(int index=0;index<value.length();index++) {
+            char character=value.charAt(index);
+            boolean pairStarts=Character.isHighSurrogate(character) && index+1<value.length()
+                    && Character.isLowSurrogate(value.charAt(index+1));
+            if(pairStarts) cleaned.append(character).append(value.charAt(++index));
+            else if(Character.isSurrogate(character)) cleaned.append(REPLACEMENT_CHARACTER);
+            else cleaned.append(character);
+        }
+        return cleaned.toString().replaceAll("[\\t\\r\\n]+"," ");
     }
 }

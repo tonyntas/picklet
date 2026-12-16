@@ -12,8 +12,14 @@ public final class SavedSetTest {
         aVisitOnlyEntryAddedAgainFromThePickerIsRemembered();
         positionReloadsAndClampsToRememberedEntries();
         controlCharactersInNamesBecomeSpaces();
-        aCorruptFileLoadsAsAnEmptySet();
-        clearingReturnsRememberedItemsAndDeletesTheFile();
+        aMissingFileLoadsAsMissing();
+        anUnknownHeaderIsUnreadable();
+        invalidTextIsUnreadable();
+        aBadPositionOrEntryLineIsSkipped();
+        aSavedSetLoadsAsLoaded();
+        clearingReturnsRememberedItemsAndLeavesTheFile();
+        loneSurrogatesInNamesAreReplaced();
+        loadingManyEntriesIsLinear();
         removingABatchReturnsItsRememberedItemsAndClampsThePosition();
         reconcilingDropsItemsWithoutAccess();
         serialisedLinesMatchWhatSaveWrites();
@@ -34,7 +40,7 @@ public final class SavedSetTest {
         set.add("content://shared/2","two.jpg","image/jpeg",false);
         set.add("content://a/3","three.mp4","video/mp4",true);
         check(set.visitOnlyCount()==1,"one visit-only entry before saving");
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         SavedSet reloaded=SavedSet.load(file);
         List<SavedSet.Entry> entries=reloaded.entries();
         check(entries.size()==2,"visit-only entry is not saved");
@@ -48,7 +54,7 @@ public final class SavedSetTest {
         SavedSet set=SavedSet.load(file);
         set.add("content://a/1","one.jpg","image/jpeg",false);
         check(set.add("content://a/1","one.jpg","image/jpeg",true)==0,"upgrade is not a new item");
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         check(SavedSet.load(file).size()==1,"upgraded entry survives a reload");
     }
 
@@ -58,10 +64,10 @@ public final class SavedSetTest {
         for(int i=0;i<10;i++) set.add("content://a/"+i,"","image/jpeg",true);
         for(int i=0;i<5;i++) set.add("content://shared/"+i,"","image/jpeg",false);
         set.position(7);
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         check(SavedSet.load(file).position()==7,"position within remembered entries reloads");
         set.position(12);
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         check(SavedSet.load(file).position()==9,"position beyond remembered entries clamps to the last");
         check(SavedSet.load(temporaryFile()).position()==0,"empty set starts at the first item");
     }
@@ -70,25 +76,83 @@ public final class SavedSetTest {
         File file=temporaryFile();
         SavedSet set=SavedSet.load(file);
         set.add("content://a/1","a\tb\nc","image/jpeg",true);
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         check(SavedSet.load(file).get(0).name.equals("a b c"),"tabs and newlines in names are replaced");
     }
 
-    private static void aCorruptFileLoadsAsAnEmptySet() throws IOException {
-        File file=temporaryFile();
-        Files.write(file.toPath(),"garbage".getBytes(StandardCharsets.UTF_8));
-        check(SavedSet.load(file).size()==0,"corrupt file gives an empty set");
+    private static void aMissingFileLoadsAsMissing() throws IOException {
+        SavedSet set=SavedSet.load(temporaryFile());
+        check(set.status()==SavedSet.Status.MISSING,"a file that does not exist loads as missing");
+        check(set.size()==0,"a missing file gives an empty set");
     }
 
-    private static void clearingReturnsRememberedItemsAndDeletesTheFile() throws IOException {
+    private static void anUnknownHeaderIsUnreadable() throws IOException {
+        File future=temporaryFile();
+        Files.write(future.toPath(),"glimpse-set 9\nposition 0\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
+        SavedSet set=SavedSet.load(future);
+        check(set.status()==SavedSet.Status.UNREADABLE,"an unknown version is unreadable");
+        check(set.size()==0,"an unreadable file gives an empty set");
+        File garbage=temporaryFile();
+        Files.write(garbage.toPath(),"garbage".getBytes(StandardCharsets.UTF_8));
+        check(SavedSet.load(garbage).status()==SavedSet.Status.UNREADABLE,"a file without a header is unreadable");
+    }
+
+    private static void invalidTextIsUnreadable() throws IOException {
+        File file=temporaryFile();
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        bytes.write("glimpse-set 1\nposition 0\n".getBytes(StandardCharsets.UTF_8));
+        bytes.write(new byte[]{(byte)0xC3,(byte)0x28});
+        Files.write(file.toPath(),bytes.toByteArray());
+        check(SavedSet.load(file).status()==SavedSet.Status.UNREADABLE,"invalid UTF-8 is unreadable");
+    }
+
+    private static void aBadPositionOrEntryLineIsSkipped() throws IOException {
+        File file=temporaryFile();
+        Files.write(file.toPath(),"glimpse-set 1\nposition x\nnot an entry\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
+        SavedSet set=SavedSet.load(file);
+        check(set.status()==SavedSet.Status.LOADED,"a damaged line does not make the file unreadable");
+        check(set.size()==1,"only the valid entry is kept");
+        check(set.position()==0,"an unparsable position starts at the first item");
+    }
+
+    private static void aSavedSetLoadsAsLoaded() throws IOException {
+        File file=temporaryFile();
+        SavedSet set=SavedSet.load(file);
+        set.add("content://a/1","one.jpg","image/jpeg",true);
+        SavedSet.write(set.file(),set.serialise());
+        check(SavedSet.load(file).status()==SavedSet.Status.LOADED,"a saved set loads as loaded");
+    }
+
+    private static void clearingReturnsRememberedItemsAndLeavesTheFile() throws IOException {
         File file=temporaryFile();
         SavedSet set=SavedSet.load(file);
         set.add("content://a/1","","image/jpeg",true);
         set.add("content://shared/2","","image/jpeg",false);
-        set.save();
+        SavedSet.write(set.file(),set.serialise());
         List<String> released=set.clear();
         check(released.equals(List.of("content://a/1")),"only remembered items need releasing");
-        check(set.size()==0 && !file.exists(),"clear empties the set and deletes the file");
+        check(set.size()==0,"clear empties the set");
+        check(file.exists(),"clear leaves the file for the caller to overwrite");
+    }
+
+    private static void loneSurrogatesInNamesAreReplaced() throws IOException {
+        File file=temporaryFile();
+        SavedSet set=SavedSet.load(file);
+        set.add("content://a/1","a\uD800b","image/jpeg",true);
+        SavedSet.write(set.file(),set.serialise());
+        check(SavedSet.load(file).get(0).name.equals("a\uFFFDb"),"a lone surrogate becomes the replacement character");
+    }
+
+    private static void loadingManyEntriesIsLinear() throws IOException {
+        File file=temporaryFile();
+        SavedSet set=SavedSet.load(file);
+        for(int index=0;index<20_000;index++) set.add("content://a/"+index,"","image/jpeg",true);
+        SavedSet.write(set.file(),set.serialise());
+        long started=System.nanoTime();
+        SavedSet reloaded=SavedSet.load(file);
+        long elapsedMilliseconds=(System.nanoTime()-started)/1_000_000;
+        check(reloaded.size()==20_000,"every entry reloads");
+        check(elapsedMilliseconds<2_000,"loading 20,000 entries took "+elapsedMilliseconds+" ms");
     }
 
     private static void removingABatchReturnsItsRememberedItemsAndClampsThePosition() throws IOException {

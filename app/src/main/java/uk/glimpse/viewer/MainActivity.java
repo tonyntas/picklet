@@ -496,6 +496,7 @@ public final class MainActivity extends Activity {
             synchronized(this) { released=collection.clear(); generation++; lastBatch=Collections.emptyList(); }
             for(String uri : released) release(uri);
             tiles.evictAll();
+            saveCollection();
             return bytes("text/plain",new byte[0]);
         }
         if ("/discard".equals(path)) {
