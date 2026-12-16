@@ -10,7 +10,6 @@ import android.util.LruCache;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
 import java.util.concurrent.Semaphore;
 
 /** Decodes pictures for the page. Decoded pictures are kept in memory only, never in storage. */
@@ -23,7 +22,6 @@ final class ImageService {
     private static final long DECODED_PIXELS=12000000L;
     private final Context context;
     private final MediaLibrary library;
-    private final PhotosHttp http;
     private final Semaphore picturePermits=new Semaphore(2);
     // Tiles get their own permits so a screen of thumbnails never queues behind full-size decodes.
     private final Semaphore tilePermits=new Semaphore(4);
@@ -38,10 +36,9 @@ final class ImageService {
         EncodedImage(String mime,byte[] data) { this.mime=mime; this.data=data; }
     }
 
-    ImageService(Context context,MediaLibrary library,PhotosHttp http) {
+    ImageService(Context context,MediaLibrary library) {
         this.context=context;
         this.library=library;
-        this.http=http;
     }
 
     EncodedImage image(Uri request) throws Exception {
@@ -66,7 +63,7 @@ final class ImageService {
         tilePermits.acquire();
         try {
             EncodedImage image=null;
-            if(request.getQueryParameter("index")!=null && !"1".equals(request.getQueryParameter("video"))) {
+            if(!"1".equals(request.getQueryParameter("video"))) {
                 Bitmap thumbnail=MediaSupport.thumbnail(context,RequestParameters.localMedia(library,request),MediaSupport.TILE_SIDE);
                 if(thumbnail!=null) image=encode(thumbnail,TILE_QUALITY);
             }
@@ -77,26 +74,17 @@ final class ImageService {
     }
 
     private EncodedImage decode(Uri request,int side,int quality) throws Exception {
-        ImageDecoder.Source source;
-        if(request.getQueryParameter("index")!=null) {
-            Uri file=RequestParameters.localMedia(library,request);
-            if("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(context,file,side),POSTER_QUALITY);
-            ContentResolver resolver=context.getContentResolver();
-            String mime=resolver.getType(file);
-            if(side>MediaSupport.TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime)) &&
-                    animationFits(resolver,file)) {
-                try(InputStream stream=resolver.openInputStream(file)) {
-                    if(stream!=null) return new EncodedImage(mime,http.bounded(stream,ANIMATED_PICTURE_BYTES));
-                } catch(IOException unreadable) {}
-            }
-            source=ImageDecoder.createSource(resolver,file);
-        } else {
-            String address=request.getQueryParameter("url");
-            PhotosHttp.check(address,true);
-            String resized=address+"=w"+side+"-h"+side;
-            byte[] data=http.read(resized,null,null,true);
-            source=ImageDecoder.createSource(ByteBuffer.wrap(data));
+        Uri file=RequestParameters.localMedia(library,request);
+        if("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(context,file,side),POSTER_QUALITY);
+        ContentResolver resolver=context.getContentResolver();
+        String mime=resolver.getType(file);
+        if(side>MediaSupport.TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime)) &&
+                animationFits(resolver,file)) {
+            try(InputStream stream=resolver.openInputStream(file)) {
+                if(stream!=null) return new EncodedImage(mime,bounded(stream,ANIMATED_PICTURE_BYTES));
+            } catch(IOException unreadable) {}
         }
+        ImageDecoder.Source source=ImageDecoder.createSource(resolver,file);
         Bitmap image=ImageDecoder.decodeBitmap(source,(decoder,information,decodedSource)->{
             int width=information.getSize().getWidth(), height=information.getSize().getHeight();
             float ratio=Math.min(1f,(float)side/Math.max(width,height));
@@ -120,6 +108,17 @@ final class ImageService {
         }
         return bounds.outWidth>0 && bounds.outHeight>0 &&
                 bounds.outWidth<=ANIMATED_PICTURE_SIDE && bounds.outHeight<=ANIMATED_PICTURE_SIDE;
+    }
+
+    private static byte[] bounded(InputStream stream,int limit) throws IOException {
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        byte[] block=new byte[16384];
+        int read;
+        while((read=stream.read(block))!=-1) {
+            if(buffer.size()+read>limit) throw new IOException();
+            buffer.write(block,0,read);
+        }
+        return buffer.toByteArray();
     }
 
     private static EncodedImage encode(Bitmap image,int quality) {

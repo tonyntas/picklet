@@ -40,7 +40,7 @@ final class ClipPlayer {
     void play(Uri request) {
         close();
         try {
-            Uri media=media(request);
+            Uri media=RequestParameters.localMedia(library,request);
             boolean motion="motion".equals(request.getQueryParameter("mode"));
             String clip=request.getQueryParameter("clip");
             currentClip=clip==null?NO_CLIP:clip;
@@ -94,13 +94,6 @@ final class ClipPlayer {
         safeRight=right;
         safeBottom=bottom;
         if(overlay!=null && overlay.isClickable()) overlay.setPadding(left,top,right,bottom);
-    }
-
-    private Uri media(Uri request) throws Exception {
-        if(request.getQueryParameter("index")!=null) return RequestParameters.localMedia(library,request);
-        String address=request.getQueryParameter("url");
-        PhotosHttp.check(address,true);
-        return Uri.parse(address+"=dv");
     }
 
     @OptIn(markerClass=UnstableApi.class)

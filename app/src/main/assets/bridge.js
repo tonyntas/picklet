@@ -18,10 +18,7 @@ const Native={
     return await response.text()==='1';
   },
   play(clip,mode,clipId) {
-    const request=new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
-    if(!clip.src) request.set('set',String(clip.generation||0));
-    request.set('mode',mode);
-    request.set('clip',clipId);
+    const request=new URLSearchParams({index:clip.local,set:String(clip.generation||0),mode,clip:clipId});
     location.href='/play?'+request;
   },
   stopClip(clipId) {
@@ -38,11 +35,6 @@ const Native={
   },
   discardBatch() {
     return fetch('/discard',{cache:'no-store'});
-  },
-  async fetchAlbumData(request,signal) {
-    const response=await fetch('/data?'+new URLSearchParams(request),{signal,cache:'no-store'}).catch(()=>{throw Error('NETWORK');});
-    if(!response.ok) throw Error(response.status===403?'ACCESS':'NETWORK');
-    return response.text();
   },
   pick() {
     location.href='/pick';

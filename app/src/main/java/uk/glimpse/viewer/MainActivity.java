@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net", ROOT="https://"+HOST+"/";
     private static final String PREFERENCES="settings", AUTOPLAY="autoplay";
     private static final Set<String> PAGE_ASSETS=Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "index.html","style.css","album.js","common.js","state.js","bridge.js",
+            "index.html","style.css","common.js","state.js","bridge.js",
             "media.js","reader.js","grid.js","panels.js","main.js")));
     private static final int PICK_REQUEST=1;
     private static final String SAVED_SET_FILE="saved-set";
@@ -37,7 +37,6 @@ public final class MainActivity extends Activity {
     private static final long STABLE_REPLACEMENT_MILLISECONDS=10000, NOT_READY=-1;
     private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
     private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
-    private final PhotosHttp http=new PhotosHttp();
     private final ExecutorService background=Executors.newSingleThreadExecutor();
     private MediaLibrary library;
     private ImageService images;
@@ -53,7 +52,7 @@ public final class MainActivity extends Activity {
     private int renderersReplaced;
     private long readySince=NOT_READY;
     // Guarded by this activity's monitor: requests are served on WebView threads, shares arrive on the main thread.
-    private String launchMessage;
+    private boolean shareUnreadable;
 
     @Override protected void onCreate(Bundle state) {
         viewing=state!=null && state.getBoolean(VIEWING_STATE);
@@ -68,7 +67,7 @@ public final class MainActivity extends Activity {
         }
         library=new MediaLibrary(new File(getFilesDir(),SAVED_SET_FILE),new PersistedGrants(),background);
         library.open();
-        images=new ImageService(this,library,http);
+        images=new ImageService(this,library);
         // A recreated activity still holds its launch intent, and that share was already added the first time.
         if(state==null) receiveShare(getIntent());
         setIntent(new Intent());
@@ -139,8 +138,6 @@ public final class MainActivity extends Activity {
                     if (!"https".equals(address.getScheme()) || !HOST.equals(address.getAuthority()) ||
                             !"GET".equals(request.getMethod())) return failure(403);
                     return serve(address);
-                } catch (PhotosHttp.Refused refused) {
-                    return failure(403);
                 } catch (RequestParameters.BadRequest malformed) {
                     return failure(400);
                 } catch (MediaLibrary.StaleReference stale) {
@@ -193,7 +190,7 @@ public final class MainActivity extends Activity {
     private void receiveShare(Intent intent) {
         try { accept(intent); }
         catch(Exception unreadable) {
-            synchronized(this) { launchMessage="{\"error\":true}"; }
+            synchronized(this) { shareUnreadable=true; }
             library.dropShare();
         }
     }
@@ -364,7 +361,6 @@ public final class MainActivity extends Activity {
         clips.close();
         images.evictAll();
         background.shutdown();
-        http.close();
         page.detach();
         if(web!=null) {
             web.stopLoading();
@@ -387,12 +383,6 @@ public final class MainActivity extends Activity {
         String action=intent.getAction(), type=intent.getType();
         boolean multiple=Intent.ACTION_SEND_MULTIPLE.equals(action);
         if (!multiple && !Intent.ACTION_SEND.equals(action)) return;
-        if ("text/plain".equals(type) && !multiple) {
-            CharSequence text=intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            if(text==null || text.length()>8192) throw new IOException();
-            synchronized(this) { launchMessage=new JSONObject().put("text",text.toString()).toString(); }
-            return;
-        }
         if (type==null || (!type.startsWith("image/") && !type.startsWith("video/") && !multiple)) throw new IOException();
         LinkedHashSet<Uri> selected=new LinkedHashSet<>();
         if (multiple) {
@@ -424,7 +414,6 @@ public final class MainActivity extends Activity {
             case "/system-bars": return systemBars(request);
             case "/preferences": return autoplayPreference(request);
             case "/motion": return motion(request);
-            case "/data": return albumData(request);
             case "/image": return image(request);
             default: return pageAsset(path);
         }
@@ -438,15 +427,15 @@ public final class MainActivity extends Activity {
     }
 
     private WebResourceResponse launchState() throws Exception {
-        String message;
+        boolean unreadable;
         synchronized(this) {
-            message=launchMessage;
-            launchMessage=null;
+            unreadable=shareUnreadable;
+            shareUnreadable=false;
         }
         List<String> shared=library.takeShare();
-        if(message==null && !shared.isEmpty())
-            library.addShared(shared,MediaSupport.describe(getContentResolver(),parsed(shared)));
-        return json(message!=null?message:collectionJson(shared.size()));
+        if(unreadable) return json("{\"error\":true}");
+        if(!shared.isEmpty()) library.addShared(shared,MediaSupport.describe(getContentResolver(),parsed(shared)));
+        return json(collectionJson(shared.size()));
     }
 
     private WebResourceResponse rememberPosition(Uri request) throws RequestParameters.BadRequest {
@@ -490,13 +479,6 @@ public final class MainActivity extends Activity {
     private WebResourceResponse motion(Uri request) throws Exception {
         boolean motion=MediaSupport.motion(getContentResolver(),RequestParameters.localMedia(library,request));
         return bytes("text/plain",new byte[]{(byte)(motion?'1':'0')});
-    }
-
-    private WebResourceResponse albumData(Uri request) throws IOException, InterruptedException {
-        String address=request.getQueryParameter("url");
-        if(address==null) throw new IOException();
-        byte[] raw=http.read(address,request.getQueryParameter("body"),request.getQueryParameter("referer"),false);
-        return bytes("text/plain",raw);
     }
 
     private WebResourceResponse image(Uri request) throws Exception {

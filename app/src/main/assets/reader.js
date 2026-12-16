@@ -66,18 +66,17 @@ function begin(start=0) {
   $('samples').replaceChildren();
   $('missing').textContent='Picture unavailable';$('toggle').hidden=false;
   show('reader');paint();
-  if(source) watcher=setInterval(verify,180000);
 }
 function direct(list) {
-  clear();items=list;complete=true;
+  clear();items=list;
   if(!items.length) return fail(Error('EMPTY'));
   begin();
 }
 function pictureNumber(index) {
-  return count(index+1)+' / '+count(items.length)+(complete?'':'…');
+  return count(index+1)+' / '+count(items.length);
 }
 function counter() {
-  $('index').textContent=grid?itemCount(items.length)+(complete?'':'…'):pictureNumber(position);
+  $('index').textContent=grid?itemCount(items.length):pictureNumber(position);
   $('seek').max=String(items.length);$('seek').value=String(position+1);
   $('prev').disabled=position===0;$('next').disabled=position===items.length-1;
 }
@@ -127,7 +126,7 @@ function paint() {
     }
   }
 }
-// Album sessions are online and re-read each time, so only the saved set keeps its place.
+// Pictures chosen in the browser preview are not remembered, so only the saved set keeps its place.
 function rememberPosition() {
   if(items!==savedSet) return;
   savedPosition=position;

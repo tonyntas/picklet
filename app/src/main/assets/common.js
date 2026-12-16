@@ -3,7 +3,6 @@ if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren=functi
 const $=id=>document.getElementById(id);
 const count=number=>number.toLocaleString('en-GB');
 const itemCount=number=>count(number)+' item'+(number===1?'':'s');
-const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const say=text=>{$('notice').textContent=text;$('notice').hidden=!text;};
 function setSafeArea(top,right,bottom,left) {
   const style=document.documentElement.style;

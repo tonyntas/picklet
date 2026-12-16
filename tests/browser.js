@@ -22,6 +22,7 @@ function scene(i) {
    '<path transform="translate('+shift+' 0)" d="M197 140q18 -1 24 9q6 -10 24 -11M235 105q12 0 17 7q6 -8 16 -9M278 132q10 -2 13 5q4 -6 14 -7" fill="none" stroke="'+near+'" stroke-width="5" stroke-linecap="round"/></svg>';
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vector);
 }
+const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const productionImageURL=imageURL;
 imageURL=(item,tile)=>item.demo!=null?scene(item.demo):productionImageURL(item,tile);
 // Pretends to be on the phone, recording each native call. Every fake answers the way the real method does.
@@ -39,7 +40,6 @@ function onDevice(overrides={}) {
     savePosition:()=>{},
     clearSet:async()=>({ok:true}),
     discardBatch:async()=>({ok:true}),
-    fetchAlbumData:async()=>{throw Error('NETWORK');},
     pick:()=>{},
     finish:()=>{},
     ...overrides
@@ -59,6 +59,8 @@ async function run() {
   const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
   check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
     bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
+  check($('album')===null && $('url')===null && $('refresh')===null && typeof Album==='undefined',
+    'No album link controls remain');
   direct(Array.from({length:3},(_,i)=>({id:'bridge'+i,demo:i})));
   GlimpseBridge.move(1);
   const bridgeMovedWhileReading=position===1 && !GlimpseBridge.canAcceptShare();
@@ -106,35 +108,6 @@ async function run() {
   home();
   const tiny=scene(4);
   imageURL=()=>tiny;
-  let release;
-  const barrier=new Promise(resolve=>{release=resolve;});
-  transport=async req=>{if(req.body) await barrier;return album(5000)(req);};
-  const load=loadAlbum(module.exports.url);
-  await nextFrame();await nextFrame();
-  check(items.length===300 && !complete && !$('start').disabled,'First page available early');
-  begin();release();await load;
-  check(ready && items.length===5000 && complete,'Background pages while viewing');
-  home();
-  transport=async req=>album(5000)(req);
-  await loadAlbum(module.exports.url);
-  check(items.length===5000 && complete && !$('start').disabled,'17-page album ready');
-  transport=async req=>album(5001)(req);
-  await loadAlbum(module.exports.url);
-  check($('details').textContent.includes('1 added'),'Parent refresh detects additions');
-  transport=async req=>album(5000)(req);
-  await loadAlbum(module.exports.url);
-  check($('details').textContent.includes('1 removed'),'Parent refresh detects removals');
-  begin();await verify();
-  check(ready && items.length===5000,'Unchanged session continues');
-  transport=async req=>album(4999)(req);
-  await verify();
-  check(!items.length && !cache.size && reading && !$('missing').hidden && $('landing').hidden, 'Changed album stops viewing');
-  home();transport=async req=>album(400)(req);
-  await loadAlbum(module.exports.url);begin();transport=async()=>{throw Error('ACCESS');};await verify();
-  check(!cache.size && !$('missing').hidden && $('landing').hidden,'Revoked permission clears photos');
-  home();transport=async req=>req.body?'bad page':album(400)(req);
-  await loadAlbum(module.exports.url);
-  check(!items.length && !$('notice').hidden,'Broken continuation clears partial results');
   const media=count=>Array.from({length:count},(_,local)=>({local,name:'photo'+local+'.jpg',mime:'image/jpeg'}));
   showCollection({media:media(3),position:1,visitOnly:0,shared:0},false);
   check(!$('home').hidden && !$('continue').hidden && $('continue').textContent.includes('3 items') &&
@@ -215,11 +188,6 @@ async function run() {
   await winningReply;releaseSharedReply();await supersededReply;
   check(!$('review').hidden && savedSet.length===2,'A superseded reply keeps the arrival');
   device.restore();savedSet=[];home();
-  const previousTransport=transport;
-  transport=async()=>{throw Error('NETWORK');};
-  await loadAlbum(module.exports.url);
-  check($('url').value===module.exports.url,'A failed album load keeps the link');
-  transport=previousTransport;home();
   direct([{id:'only',demo:0}]);toggleGrid();
   check($('index').textContent==='1 item','One grid item is singular');
   home();
@@ -236,7 +204,7 @@ async function run() {
   $('files').onchange({target:{files:[new File(['picture'],'a.heic',{type:''})]}});
   check(reading && items.length===1,'Preview keeps files named as photos or videos');
   home();
-  const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden,album:$('album').hidden};
+  const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden};
   launch.set('resume','1');
   device=onDevice({initialise:async()=>collection(3,{position:2})});
   await init();
@@ -253,7 +221,7 @@ async function run() {
   check(!device.calls.includes('finish') && reading,'Back during a resume never finishes');
   launch.delete('resume');device.restore();savedSet=[];home();
   $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
-  $('shareTip').hidden=deviceCopy.shareTip;$('album').hidden=deviceCopy.album;
+  $('shareTip').hidden=deviceCopy.shareTip;
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }

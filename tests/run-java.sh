@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 sources=app/src/main/java/uk/glimpse/viewer
-javac -d build/classes "$sources/PhotosHttp.java" "$sources/SavedSet.java" "$sources/MediaLibrary.java" tests/*Test.java
-for test in PhotosHttpTest SavedSetTest MediaLibraryTest; do
+javac -d build/classes "$sources/SavedSet.java" "$sources/MediaLibrary.java" tests/*Test.java
+for test in SavedSetTest MediaLibraryTest; do
   java -cp build/classes "uk.glimpse.viewer.$test"
 done

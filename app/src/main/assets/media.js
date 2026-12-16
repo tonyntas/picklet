@@ -4,10 +4,10 @@ function imageURL(item,tile=false) {
     if (!item.objectUrl) item.objectUrl=URL.createObjectURL(item.file);
     return item.objectUrl;
   }
-  const parameters=new URLSearchParams(item.src?{url:item.src}:{index:item.local});
-  if(item.video && item.local!=null) parameters.set('video','1');
+  const parameters=new URLSearchParams({index:item.local});
+  if(item.video) parameters.set('video','1');
   // Positions are reused by the next set, and the WebView may reuse a loaded picture for an identical address.
-  if(item.local!=null) parameters.set('set',String(item.generation||0));
+  parameters.set('set',String(item.generation||0));
   if (tile) parameters.set('size','tile');
   return '/image?'+parameters;
 }

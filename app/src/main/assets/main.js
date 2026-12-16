@@ -11,7 +11,6 @@ $('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) return sendPosition();
   if(grid) { $('rail').replaceChildren();renderGrid(); }
-  if(Date.now()-lastCheck>15000) verify();
 });
 $('tiles').onscroll=()=>{ cancelAnimationFrame(drawTimer);drawTimer=requestAnimationFrame(renderGrid); };
 window.onresize=()=>grid?renderGrid():transform();
@@ -34,13 +33,11 @@ document.onkeydown=event=>{
   if(event.key==='End') go(items.length-1);
 };
 $('help').onclick=()=>show('guide');$('done').onclick=home;$('cancel').onclick=cancelReview;
-$('refresh').onclick=()=>loadAlbum(source);
 $('start').onclick=()=>begin(items===savedSet?savedPosition:0);
 $('continueViewing').onclick=continueViewing;
 $('newSet').onclick=startNewSet;
 $('addMore').onclick=()=>Native.pick();
 $('open').onclick=()=>{ if(Native.onDevice) Native.pick(); else $('files').click(); };
-$('openAlbum').onclick=()=>loadAlbum($('url').value);
 $('files').onchange=event=>chooseFiles(event.target.files);
 async function init() {
   try { await startUp(); }
@@ -48,15 +45,15 @@ async function init() {
 }
 async function startUp() {
   if(!Native.onDevice) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
     $('returnHome').onclick=home;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';
     return;
   }
   $('intro').textContent='Show a child only the photos and videos you pick.';
-  $('shareTip').hidden=$('album').hidden=false;
-  $('note').textContent='Glimpse keeps a list of what you choose, never copies of your photos.';
+  $('shareTip').hidden=false;
+  $('note').textContent='Glimpse never goes online. It keeps a list of what you choose, never copies of your photos.';
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();
@@ -72,7 +69,7 @@ window.GlimpseBridge=Object.freeze({
   setSafeArea:(top,right,bottom,left)=>setSafeArea(top,right,bottom,left),
   move:direction=>go(position+direction),
   showTip:text=>tip(text),
-  canAcceptShare:()=>!reading && !source,
+  canAcceptShare:()=>!reading,
   handleBack:()=>handleBack()
 });
 init();
