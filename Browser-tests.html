@@ -329,8 +329,8 @@ let pointers=new Map(),zoom=1,x=0,y=0,startPoint,pinch,lastTap=null;
 const cache=new Map();
 let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home';
 let detailImage=null;
-let savedSet=[],savedPosition=0;
-let newSetTimer=null,positionTimer=null,seekTimer=null,collectionRequest=0;
+let savedSet=[],savedPosition=0,starting=true;
+let newSetTimer=null,positionTimer=null,seekTimer=null,collectionRequest=0,collectionShown=0,arrivalPending=false;
 
 </script>
 <script>
@@ -756,15 +756,31 @@ function showCollection(data,picked) {
     count(data.lost)+' items are no longer available and were removed from the set.');
 }
 // Replies can arrive out of order, and an older one would bring back a set that has since changed.
+// Only the reply that took a share reports it, so an ignored reply hands that arrival to the winner, or asks again
+// when the winner is already showing because it may have been read before the share was added.
 async function collectionChanged(picked) {
   const request=++collectionRequest;
+  if(picked) arrivalPending=true;
   try {
     const data=await Native.initialise();
-    if(request!==collectionRequest) return;
+    if(data.shared>0) arrivalPending=true;
+    if(request!==collectionRequest)
+      return arrivalPending && collectionShown===collectionRequest?collectionChanged(false):false;
+    const arrived=takeArrival(request);
     if(data.error) throw Error('FORMAT');
-    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
-    showCollection(data,picked);
-  } catch(error) { if(request===collectionRequest) fail(error); }
+    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return true; }
+    showCollection(data,arrived);
+    return true;
+  } catch(error) {
+    if(request!==collectionRequest) return false;
+    takeArrival(request);fail(error);
+    return true;
+  }
+}
+function takeArrival(request) {
+  const arrived=arrivalPending;
+  arrivalPending=false;collectionShown=request;
+  return arrived;
 }
 function continueViewing() {
   clear();items=savedSet;complete=true;begin(savedPosition);
@@ -800,7 +816,9 @@ function end() {
   if(Native.onDevice) Native.finish();
   else home();
 }
+// Until start-up settles the page shows home even when it is about to resume viewing, so Back must not end the session.
 function handleBack() {
+  if(starting) return tip('Hold the padlock to finish');
   if(!$('movie').hidden) return closeVideo();
   if(grid) return toggleGrid();
   switch(currentPanel) {
@@ -952,6 +970,10 @@ $('open').onclick=()=>{ if(Native.onDevice) Native.pick(); else $('files').click
 $('openAlbum').onclick=()=>loadAlbum($('url').value);
 $('files').onchange=event=>chooseFiles(event.target.files);
 async function init() {
+  try { await startUp(); }
+  finally { starting=false; }
+}
+async function startUp() {
   if(!Native.onDevice) {
     $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Google Photos links and Android sharing are available in the Android project only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
     $('returnHome').onclick=home;
@@ -965,9 +987,10 @@ async function init() {
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();
-  await collectionChanged(false);
+  const shown=await collectionChanged(false);
   // Native reloads the page with resume=1 after it was torn down mid-viewing, so the child is not left on the home screen.
-  if(launch.get('resume')==='1' && currentPanel==='home' && savedSet.length) continueViewing();
+  // Items that have just arrived land on review instead, and a reply that was overtaken leaves the choice to the winner.
+  if(shown && launch.get('resume')==='1' && currentPanel==='home' && savedSet.length) continueViewing();
 }
 // Native calls the page only through this object, so freezing it keeps that surface fixed.
 window.GlimpseBridge=Object.freeze({
@@ -1218,6 +1241,15 @@ async function run() {
   await fastReply;releaseFirstReply();await slowReply;
   check(savedSet.length===3,'The latest set reply wins');
   device.restore();savedSet=[];home();
+  let releaseSharedReply;
+  const sharedReplyHeld=new Promise(resolve=>{releaseSharedReply=resolve;});
+  replies=0;
+  device=onDevice({initialise:()=>++replies===1?
+    sharedReplyHeld.then(()=>collection(2,{shared:2})):Promise.resolve(collection(2))});
+  const supersededReply=collectionChanged(false),winningReply=collectionChanged(false);
+  await winningReply;releaseSharedReply();await supersededReply;
+  check(!$('review').hidden && savedSet.length===2,'A superseded reply keeps the arrival');
+  device.restore();savedSet=[];home();
   const previousTransport=transport;
   transport=async()=>{throw Error('NETWORK');};
   await loadAlbum(module.exports.url);
@@ -1244,6 +1276,16 @@ async function run() {
   device=onDevice({initialise:async()=>collection(3,{position:2})});
   await init();
   check(reading && position===2,'Resume reopens the saved set');
+  device.restore();savedSet=[];home();
+  let releaseResume;
+  const resumeHeld=new Promise(resolve=>{releaseResume=resolve;});
+  device=onDevice({initialise:()=>resumeHeld.then(()=>collection(3))});
+  starting=true;
+  const resuming=init();
+  await nextFrame();
+  GlimpseBridge.handleBack();
+  releaseResume();await resuming;
+  check(!device.calls.includes('finish') && reading,'Back during a resume never finishes');
   launch.delete('resume');device.restore();savedSet=[];home();
   $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
   $('shareTip').hidden=deviceCopy.shareTip;$('album').hidden=deviceCopy.album;

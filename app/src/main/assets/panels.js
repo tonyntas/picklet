@@ -79,15 +79,31 @@ function showCollection(data,picked) {
     count(data.lost)+' items are no longer available and were removed from the set.');
 }
 // Replies can arrive out of order, and an older one would bring back a set that has since changed.
+// Only the reply that took a share reports it, so an ignored reply hands that arrival to the winner, or asks again
+// when the winner is already showing because it may have been read before the share was added.
 async function collectionChanged(picked) {
   const request=++collectionRequest;
+  if(picked) arrivalPending=true;
   try {
     const data=await Native.initialise();
-    if(request!==collectionRequest) return;
+    if(data.shared>0) arrivalPending=true;
+    if(request!==collectionRequest)
+      return arrivalPending && collectionShown===collectionRequest?collectionChanged(false):false;
+    const arrived=takeArrival(request);
     if(data.error) throw Error('FORMAT');
-    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
-    showCollection(data,picked);
-  } catch(error) { if(request===collectionRequest) fail(error); }
+    if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return true; }
+    showCollection(data,arrived);
+    return true;
+  } catch(error) {
+    if(request!==collectionRequest) return false;
+    takeArrival(request);fail(error);
+    return true;
+  }
+}
+function takeArrival(request) {
+  const arrived=arrivalPending;
+  arrivalPending=false;collectionShown=request;
+  return arrived;
 }
 function continueViewing() {
   clear();items=savedSet;complete=true;begin(savedPosition);
@@ -123,7 +139,9 @@ function end() {
   if(Native.onDevice) Native.finish();
   else home();
 }
+// Until start-up settles the page shows home even when it is about to resume viewing, so Back must not end the session.
 function handleBack() {
+  if(starting) return tip('Hold the padlock to finish');
   if(!$('movie').hidden) return closeVideo();
   if(grid) return toggleGrid();
   switch(currentPanel) {

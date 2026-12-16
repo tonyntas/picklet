@@ -15,7 +15,6 @@ import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.PlayerView;
-import androidx.media3.ui.R;
 
 /** Plays clips in an overlay above the page. Main thread only. */
 final class ClipPlayer {
@@ -134,7 +133,7 @@ final class ClipPlayer {
         swipes.addView(done,new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,Gravity.TOP|Gravity.END));
         swipes.setPadding(safeLeft,safeTop,safeRight,safeBottom);
-        swipes.excludeFromSwipes(controls.findViewById(R.id.exo_progress));
+        swipes.excludeFromSwipes(controls.findViewById(androidx.media3.ui.R.id.exo_progress));
         return swipes;
     }
 

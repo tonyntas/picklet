@@ -8,7 +8,10 @@ import org.json.JSONObject;
 import java.util.ArrayDeque;
 import java.util.Queue;
 
-/** Every native call into the page. Calls wait while the viewer loads because the bridge does not exist until then. */
+/**
+ * Every native call into the page. Calls other than Back wait while the viewer loads because the bridge does not exist
+ * until then.
+ */
 final class Page {
     private static final String BRIDGE="window.GlimpseBridge&&GlimpseBridge.";
     private final Handler mainThread=new Handler(Looper.getMainLooper());
@@ -71,8 +74,12 @@ final class Page {
         call("canAcceptShare()",result->answer.onReceiveValue("true".equals(result)));
     }
 
+    /** Dropped while the viewer loads: replayed afterwards it would land on the new page's home and end the session. */
     void handleBack() {
-        call("handleBack()",null);
+        String script=BRIDGE+"handleBack()";
+        onMainThread(()->{
+            if(ready) evaluate(script,null);
+        });
     }
 
     private void call(String expression,ValueCallback<String> result) {

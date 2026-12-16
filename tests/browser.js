@@ -206,6 +206,15 @@ async function run() {
   await fastReply;releaseFirstReply();await slowReply;
   check(savedSet.length===3,'The latest set reply wins');
   device.restore();savedSet=[];home();
+  let releaseSharedReply;
+  const sharedReplyHeld=new Promise(resolve=>{releaseSharedReply=resolve;});
+  replies=0;
+  device=onDevice({initialise:()=>++replies===1?
+    sharedReplyHeld.then(()=>collection(2,{shared:2})):Promise.resolve(collection(2))});
+  const supersededReply=collectionChanged(false),winningReply=collectionChanged(false);
+  await winningReply;releaseSharedReply();await supersededReply;
+  check(!$('review').hidden && savedSet.length===2,'A superseded reply keeps the arrival');
+  device.restore();savedSet=[];home();
   const previousTransport=transport;
   transport=async()=>{throw Error('NETWORK');};
   await loadAlbum(module.exports.url);
@@ -232,6 +241,16 @@ async function run() {
   device=onDevice({initialise:async()=>collection(3,{position:2})});
   await init();
   check(reading && position===2,'Resume reopens the saved set');
+  device.restore();savedSet=[];home();
+  let releaseResume;
+  const resumeHeld=new Promise(resolve=>{releaseResume=resolve;});
+  device=onDevice({initialise:()=>resumeHeld.then(()=>collection(3))});
+  starting=true;
+  const resuming=init();
+  await nextFrame();
+  GlimpseBridge.handleBack();
+  releaseResume();await resuming;
+  check(!device.calls.includes('finish') && reading,'Back during a resume never finishes');
   launch.delete('resume');device.restore();savedSet=[];home();
   $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
   $('shareTip').hidden=deviceCopy.shareTip;$('album').hidden=deviceCopy.album;
