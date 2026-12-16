@@ -20,6 +20,7 @@ function renderGrid() {
     let button=visible.get(index);
     if(!button) {
       button=document.createElement('button');button.dataset.index=index;
+      button.setAttribute('aria-label',(items[index].video?'Video ':'Picture ')+count(index+1));
       const image=new Image(),label=document.createElement('span');
       image.alt='';if(!(items[index].video && items[index].file)) image.src=imageURL(items[index],true);
       label.textContent=(items[index].video?'▶  ':'')+count(index+1);

@@ -309,6 +309,11 @@ const count=number=>number.toLocaleString('en-GB');
 const itemCount=number=>count(number)+' item'+(number===1?'':'s');
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
 const say=text=>{$('notice').textContent=text;$('notice').hidden=!text;};
+function setSafeArea(top,right,bottom,left) {
+  const style=document.documentElement.style;
+  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
+  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
+}
 function tip(text) {
   clearTimeout(tipTimer);
   $('hint').textContent=text;$('hint').hidden=!text;
@@ -325,7 +330,7 @@ const cache=new Map();
 let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home';
 let detailImage=null;
 let savedSet=[],savedPosition=0;
-let newSetTimer=null,positionTimer=null;
+let newSetTimer=null,positionTimer=null,seekTimer=null,collectionRequest=0;
 
 </script>
 <script>
@@ -398,11 +403,17 @@ function imageURL(item,tile=false) {
   if (tile) parameters.set('size','tile');
   return '/image?'+parameters;
 }
+const videoName=/\.(mp4|mov|3gp|webm|mkv|m4v|avi)$/i;
+const pictureName=/\.(heic|heif|jpe?g|png|gif|webp)$/i;
+// Some browsers leave the type empty for formats they cannot decode themselves, such as HEIC.
+function isMediaFile(file) {
+  return /^(image|video)\//i.test(file.type) || videoName.test(file.name) || pictureName.test(file.name);
+}
 function classify(files) {
   const pairs=new Map();
   const list=files.map((entry,id)=>{
     const name=entry.name||'', mime=entry.mime||'';
-    const video=mime.startsWith('video/') || /\.(mp4|mov|3gp|webm|mkv|m4v|avi)$/i.test(name);
+    const video=mime.startsWith('video/') || videoName.test(name);
     const stem=name.toLowerCase().replace(/\.[^.]+$/,'');
     const result={...entry,id,video};
     if(stem && /\.(mov|heic|heif|jpe?g)$/i.test(name)) {
@@ -497,11 +508,24 @@ function direct(list) {
   if(!items.length) return fail(Error('EMPTY'));
   begin();
 }
+function pictureNumber(index) {
+  return count(index+1)+' / '+count(items.length)+(complete?'':'…');
+}
 function counter() {
-  const total=count(items.length)+(complete?'':'…');
-  $('index').textContent=grid?total+' items':count(position+1)+' / '+total;
+  $('index').textContent=grid?itemCount(items.length)+(complete?'':'…'):pictureNumber(position);
   $('seek').max=String(items.length);$('seek').value=String(position+1);
   $('prev').disabled=position===0;$('next').disabled=position===items.length-1;
+}
+// Loading a full picture for every step of a drag would stall a large set, so only a pause or release loads one.
+function dragSeek(event) {
+  const index=+event.target.value-1;
+  $('index').textContent=pictureNumber(index);
+  clearTimeout(seekTimer);
+  seekTimer=setTimeout(()=>{seekTimer=null;go(index);},150);
+}
+function releaseSeek(event) {
+  clearTimeout(seekTimer);seekTimer=null;
+  go(+event.target.value-1);
 }
 function transform() {
   detail();
@@ -625,6 +649,7 @@ function renderGrid() {
     let button=visible.get(index);
     if(!button) {
       button=document.createElement('button');button.dataset.index=index;
+      button.setAttribute('aria-label',(items[index].video?'Video ':'Picture ')+count(index+1));
       const image=new Image(),label=document.createElement('span');
       image.alt='';if(!(items[index].video && items[index].file)) image.src=imageURL(items[index],true);
       label.textContent=(items[index].video?'▶  ':'')+count(index+1);
@@ -681,19 +706,20 @@ function chooseSet(list) {
   clear();items=list;complete=true;show('review');updateReview();
 }
 function chooseFiles(files) {
-  chooseSet(classify([...files].filter(file=>/^(image|video)\//i.test(file.type)).map(file=>({file,name:file.name,mime:file.type}))));
+  chooseSet(classify([...files].filter(isMediaFile).map(file=>({file,name:file.name,mime:file.type}))));
 }
 function clearImages() {
   $('frame').replaceChildren();$('samples').replaceChildren();$('rail').replaceChildren();
   for (const image of cache.values()) image.removeAttribute('src');
   cache.clear();
-  for (const item of items) if(item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+  for (const item of items) if(item.objectUrl) { URL.revokeObjectURL(item.objectUrl);delete item.objectUrl; }
 }
 function clear() {
   closeVideo();detailImage=null;autoplayed=null;
   $('playClip').hidden=$('preparing').hidden=$('visitOnly').hidden=$('addMore').hidden=true;
   session++;
   controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
+  clearTimeout(seekTimer);seekTimer=null;
   $('exit').classList.remove('holding');clearImages();items=[];source=null;complete=busy=reading=grid=ready=false;
   $('url').value='';$('files').value='';lastTap=null;pointers.clear();tip('');
   $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
@@ -729,13 +755,16 @@ function showCollection(data,picked) {
   if(data.lost>0) say(data.lost===1?'1 item is no longer available and was removed from the set.':
     count(data.lost)+' items are no longer available and were removed from the set.');
 }
+// Replies can arrive out of order, and an older one would bring back a set that has since changed.
 async function collectionChanged(picked) {
+  const request=++collectionRequest;
   try {
     const data=await Native.initialise();
+    if(request!==collectionRequest) return;
     if(data.error) throw Error('FORMAT');
     if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
     showCollection(data,picked);
-  } catch(error) { fail(error); }
+  } catch(error) { if(request===collectionRequest) fail(error); }
 }
 function continueViewing() {
   clear();items=savedSet;complete=true;begin(savedPosition);
@@ -745,7 +774,7 @@ function resetNewSet() {
   $('newSet').textContent='Start a new set';
 }
 // Clearing hands every item's access back to Android and cannot be undone, so it takes a second tap.
-function startNewSet() {
+async function startNewSet() {
   if(!newSetTimer) {
     $('newSet').textContent='Tap again to remove all '+itemCount(savedSet.length);
     newSetTimer=setTimeout(resetNewSet,4000);
@@ -753,19 +782,37 @@ function startNewSet() {
   }
   resetNewSet();
   if(!Native.onDevice) { savedSet=[];savedPosition=0;home();return; }
-  Native.clearSet().then(()=>collectionChanged(false)).then(()=>Native.pick()).catch(()=>{});
+  if(!await succeeded(Native.clearSet())) return say('Could not clear the set. Please try again.');
+  await collectionChanged(false);
+  Native.pick();
 }
 // The batch is saved as soon as it arrives, so cancelling the review must take it out again.
-function cancelReview() {
+async function cancelReview() {
   if(!Native.onDevice || items!==savedSet) return home();
-  Native.discardBatch().then(()=>collectionChanged(false)).catch(()=>home());
+  if(!await succeeded(Native.discardBatch())) return say('Could not cancel this batch. Please try again.');
+  await collectionChanged(false);
+}
+// Native changes nothing when it cannot save, so a failed request leaves the page where it is.
+function succeeded(request) {
+  return request.then(response=>response.ok,()=>false);
 }
 function end() {
   if(Native.onDevice) Native.finish();
   else home();
 }
+function handleBack() {
+  if(!$('movie').hidden) return closeVideo();
+  if(grid) return toggleGrid();
+  switch(currentPanel) {
+    case 'reader': $('reader').classList.remove('clean');tip('Hold the padlock to finish');break;
+    case 'settings': show(panelBeforeSettings);break;
+    case 'review': cancelReview();break;
+    case 'guide': home();break;
+    case 'home': end();break;
+  }
+}
 function fail(error) {
-  const locked=reading;
+  const locked=reading,link=source;
   if(locked && Native.onDevice) Native.stopAll();
   clear();
   const message = {
@@ -780,6 +827,7 @@ function fail(error) {
     reading=true;show('reader');$('bottom').hidden=true;$('toggle').hidden=true;$('index').textContent='Viewing paused';
     $('missing').textContent=message;$('missing').hidden=false;return;
   }
+  if(link) $('url').value=link;
   show('home');say(message);
 }
 async function transport(request,signal) {
@@ -863,18 +911,6 @@ async function verify() {
 const launch=new URLSearchParams(location.search);
 const appVersion=launch.get('version');
 if(appVersion) $('version').textContent='v'+appVersion;
-function setSafeArea(top,right,bottom,left) {
-  const style=document.documentElement.style;
-  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
-  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
-}
-function handleBack() {
-  if(!$('movie').hidden) closeVideo();
-  else if(grid) toggleGrid();
-  else if(reading) { $('reader').classList.remove('clean');tip('Hold the padlock to finish'); }
-  else if(!$('home').hidden) end();
-  else home();
-}
 $('settingsButton').onclick=openSettings;
 $('settingsDone').onclick=()=>show(panelBeforeSettings);
 $('autoplay').onchange=changeAutoplay;
@@ -890,10 +926,11 @@ $('tiles').onscroll=()=>{ cancelAnimationFrame(drawTimer);drawTimer=requestAnima
 window.onresize=()=>grid?renderGrid():transform();
 $('toggle').onclick=toggleGrid;
 $('next').onclick=()=>go(position+1);$('prev').onclick=()=>go(position-1);
-$('seek').oninput=event=>go(+event.target.value-1);
+$('seek').oninput=dragSeek;
+$('seek').onchange=releaseSeek;
 $('stage').onpointerdown=startGesture;
 $('stage').onpointermove=moveGesture;
-$('stage').onpointercancel=cancelGesture;
+$('stage').onpointercancel=$('stage').onlostpointercapture=cancelGesture;
 $('stage').onpointerup=endGesture;
 $('exit').onpointerdown=startExitHold;
 $('exit').onpointerup=$('exit').onpointercancel=$('exit').onlostpointercapture=cancelExitHold;
@@ -929,6 +966,8 @@ async function init() {
   if(shared>0) showPreparing(shared);
   await loadPreferences();
   await collectionChanged(false);
+  // Native reloads the page with resume=1 after it was torn down mid-viewing, so the child is not left on the home screen.
+  if(launch.get('resume')==='1' && currentPanel==='home' && savedSet.length) continueViewing();
 }
 // Native calls the page only through this object, so freezing it keeps that surface fixed.
 window.GlimpseBridge=Object.freeze({
@@ -997,6 +1036,32 @@ function scene(i) {
 }
 const productionImageURL=imageURL;
 imageURL=(item,tile)=>item.demo!=null?scene(item.demo):productionImageURL(item,tile);
+// Pretends to be on the phone, recording each native call. Every fake answers the way the real method does.
+function onDevice(overrides={}) {
+  const original={...Native},calls=[];
+  const fakes={
+    initialise:async()=>({media:[],position:0,visitOnly:0,shared:0}),
+    preferences:async()=>({autoplay:false}),
+    savePreferences:()=>{},
+    setSystemBarsVisible:()=>{},
+    isMotion:async()=>false,
+    play:()=>{},
+    stopClip:()=>{},
+    stopAll:()=>{},
+    savePosition:()=>{},
+    clearSet:async()=>({ok:true}),
+    discardBatch:async()=>({ok:true}),
+    fetchAlbumData:async()=>{throw Error('NETWORK');},
+    pick:()=>{},
+    finish:()=>{},
+    ...overrides
+  };
+  for(const name of Object.keys(original)) {
+    if(typeof original[name]==='function') Native[name]=(...parameters)=>{calls.push(name);return fakes[name](...parameters);};
+  }
+  Native.onDevice=true;
+  return {calls,restore:()=>Object.assign(Native,original)};
+}
 async function run() {
   const results=[];
   function check(ok,title) {
@@ -1006,6 +1071,11 @@ async function run() {
   const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
   check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
     bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
+  direct(Array.from({length:3},(_,i)=>({id:'bridge'+i,demo:i})));
+  GlimpseBridge.move(1);
+  const bridgeMovedWhileReading=position===1 && !GlimpseBridge.canAcceptShare();
+  home();
+  check(bridgeMovedWhileReading && GlimpseBridge.canAcceptShare(),'Bridge calls reach the viewer');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
@@ -1108,6 +1178,75 @@ async function run() {
   check(savedSet.length===4 && $('newSet').textContent==='Tap again to remove all 4 items','Start a new set asks for a second tap');
   $('newSet').click();
   check(!savedSet.length && $('continue').hidden,'Second tap clears the set');
+  const collection=(count,extra={})=>({media:media(count),position:0,visitOnly:0,shared:0,...extra});
+  let device=onDevice();
+  showCollection(collection(5,{visitOnly:2,shared:2}),false);
+  handleBack();await nextFrame();
+  check(device.calls.includes('discardBatch'),'Back on review discards the batch');
+  device.restore();home();
+  device=onDevice();
+  showCollection(collection(5,{shared:2}),false);
+  openSettings();handleBack();
+  check(!$('review').hidden && $('settings').hidden,'Back from settings returns to review');
+  device.restore();home();
+  device=onDevice({discardBatch:async()=>({ok:false})});
+  showCollection(collection(5,{shared:2}),false);
+  $('cancel').click();await nextFrame();
+  check(!$('review').hidden && savedSet.length===5 && !device.calls.includes('initialise') &&
+    $('notice').textContent==='Could not cancel this batch. Please try again.','A failed discard keeps the review');
+  device.restore();home();
+  device=onDevice({clearSet:async()=>({ok:false})});
+  showCollection(collection(4),false);
+  $('newSet').click();$('newSet').click();
+  await nextFrame();await nextFrame();
+  check(!device.calls.includes('pick') && savedSet.length===4 &&
+    $('notice').textContent==='Could not clear the set. Please try again.','A failed clear does not open the picker');
+  device.restore();savedSet=[];home();
+  direct(Array.from({length:5000},(_,i)=>({id:'drag'+i,demo:i})));
+  const seek=$('seek');
+  for(let value=2;value<=31;value++) { seek.value=String(value);seek.dispatchEvent(new Event('input')); }
+  const draggedWithoutLoading=position===0 && $('index').textContent==='31 / 5,000';
+  seek.dispatchEvent(new Event('change'));
+  check(draggedWithoutLoading && position===30,'Dragging the slider waits before loading pictures');
+  home();
+  let releaseFirstReply;
+  const firstReplyHeld=new Promise(resolve=>{releaseFirstReply=resolve;});
+  let replies=0;
+  device=onDevice({initialise:()=>++replies===1?
+    firstReplyHeld.then(()=>collection(2,{shared:2})):Promise.resolve(collection(3))});
+  const slowReply=collectionChanged(true),fastReply=collectionChanged(true);
+  await fastReply;releaseFirstReply();await slowReply;
+  check(savedSet.length===3,'The latest set reply wins');
+  device.restore();savedSet=[];home();
+  const previousTransport=transport;
+  transport=async()=>{throw Error('NETWORK');};
+  await loadAlbum(module.exports.url);
+  check($('url').value===module.exports.url,'A failed album load keeps the link');
+  transport=previousTransport;home();
+  direct([{id:'only',demo:0}]);toggleGrid();
+  check($('index').textContent==='1 item','One grid item is singular');
+  home();
+  direct(Array.from({length:3},(_,i)=>({id:'capture'+i,demo:i})));
+  $('stage').onpointerdown({clientX:200,clientY:200,pointerId:7});
+  $('stage').dispatchEvent(new PointerEvent('lostpointercapture',{pointerId:7}));
+  $('stage').onpointerdown(press(200,200));$('stage').onpointerup(press(20,201));
+  check(position===1,'A lost pointer capture is forgotten');
+  home();
+  direct([{id:'photo',demo:0},{id:'clip',demo:1,video:true}]);toggleGrid();
+  check(document.querySelector('#rail [data-index="0"]').getAttribute('aria-label')==='Picture 1' &&
+    document.querySelector('#rail [data-index="1"]').getAttribute('aria-label')==='Video 2','Grid buttons are named');
+  home();
+  $('files').onchange({target:{files:[new File(['picture'],'a.heic',{type:''})]}});
+  check(reading && items.length===1,'Preview keeps files named as photos or videos');
+  home();
+  const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden,album:$('album').hidden};
+  launch.set('resume','1');
+  device=onDevice({initialise:async()=>collection(3,{position:2})});
+  await init();
+  check(reading && position===2,'Resume reopens the saved set');
+  launch.delete('resume');device.restore();savedSet=[];home();
+  $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
+  $('shareTip').hidden=deviceCopy.shareTip;$('album').hidden=deviceCopy.album;
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }

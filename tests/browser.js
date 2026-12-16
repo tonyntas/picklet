@@ -24,6 +24,32 @@ function scene(i) {
 }
 const productionImageURL=imageURL;
 imageURL=(item,tile)=>item.demo!=null?scene(item.demo):productionImageURL(item,tile);
+// Pretends to be on the phone, recording each native call. Every fake answers the way the real method does.
+function onDevice(overrides={}) {
+  const original={...Native},calls=[];
+  const fakes={
+    initialise:async()=>({media:[],position:0,visitOnly:0,shared:0}),
+    preferences:async()=>({autoplay:false}),
+    savePreferences:()=>{},
+    setSystemBarsVisible:()=>{},
+    isMotion:async()=>false,
+    play:()=>{},
+    stopClip:()=>{},
+    stopAll:()=>{},
+    savePosition:()=>{},
+    clearSet:async()=>({ok:true}),
+    discardBatch:async()=>({ok:true}),
+    fetchAlbumData:async()=>{throw Error('NETWORK');},
+    pick:()=>{},
+    finish:()=>{},
+    ...overrides
+  };
+  for(const name of Object.keys(original)) {
+    if(typeof original[name]==='function') Native[name]=(...parameters)=>{calls.push(name);return fakes[name](...parameters);};
+  }
+  Native.onDevice=true;
+  return {calls,restore:()=>Object.assign(Native,original)};
+}
 async function run() {
   const results=[];
   function check(ok,title) {
@@ -33,6 +59,11 @@ async function run() {
   const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
   check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
     bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
+  direct(Array.from({length:3},(_,i)=>({id:'bridge'+i,demo:i})));
+  GlimpseBridge.move(1);
+  const bridgeMovedWhileReading=position===1 && !GlimpseBridge.canAcceptShare();
+  home();
+  check(bridgeMovedWhileReading && GlimpseBridge.canAcceptShare(),'Bridge calls reach the viewer');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
@@ -135,6 +166,75 @@ async function run() {
   check(savedSet.length===4 && $('newSet').textContent==='Tap again to remove all 4 items','Start a new set asks for a second tap');
   $('newSet').click();
   check(!savedSet.length && $('continue').hidden,'Second tap clears the set');
+  const collection=(count,extra={})=>({media:media(count),position:0,visitOnly:0,shared:0,...extra});
+  let device=onDevice();
+  showCollection(collection(5,{visitOnly:2,shared:2}),false);
+  handleBack();await nextFrame();
+  check(device.calls.includes('discardBatch'),'Back on review discards the batch');
+  device.restore();home();
+  device=onDevice();
+  showCollection(collection(5,{shared:2}),false);
+  openSettings();handleBack();
+  check(!$('review').hidden && $('settings').hidden,'Back from settings returns to review');
+  device.restore();home();
+  device=onDevice({discardBatch:async()=>({ok:false})});
+  showCollection(collection(5,{shared:2}),false);
+  $('cancel').click();await nextFrame();
+  check(!$('review').hidden && savedSet.length===5 && !device.calls.includes('initialise') &&
+    $('notice').textContent==='Could not cancel this batch. Please try again.','A failed discard keeps the review');
+  device.restore();home();
+  device=onDevice({clearSet:async()=>({ok:false})});
+  showCollection(collection(4),false);
+  $('newSet').click();$('newSet').click();
+  await nextFrame();await nextFrame();
+  check(!device.calls.includes('pick') && savedSet.length===4 &&
+    $('notice').textContent==='Could not clear the set. Please try again.','A failed clear does not open the picker');
+  device.restore();savedSet=[];home();
+  direct(Array.from({length:5000},(_,i)=>({id:'drag'+i,demo:i})));
+  const seek=$('seek');
+  for(let value=2;value<=31;value++) { seek.value=String(value);seek.dispatchEvent(new Event('input')); }
+  const draggedWithoutLoading=position===0 && $('index').textContent==='31 / 5,000';
+  seek.dispatchEvent(new Event('change'));
+  check(draggedWithoutLoading && position===30,'Dragging the slider waits before loading pictures');
+  home();
+  let releaseFirstReply;
+  const firstReplyHeld=new Promise(resolve=>{releaseFirstReply=resolve;});
+  let replies=0;
+  device=onDevice({initialise:()=>++replies===1?
+    firstReplyHeld.then(()=>collection(2,{shared:2})):Promise.resolve(collection(3))});
+  const slowReply=collectionChanged(true),fastReply=collectionChanged(true);
+  await fastReply;releaseFirstReply();await slowReply;
+  check(savedSet.length===3,'The latest set reply wins');
+  device.restore();savedSet=[];home();
+  const previousTransport=transport;
+  transport=async()=>{throw Error('NETWORK');};
+  await loadAlbum(module.exports.url);
+  check($('url').value===module.exports.url,'A failed album load keeps the link');
+  transport=previousTransport;home();
+  direct([{id:'only',demo:0}]);toggleGrid();
+  check($('index').textContent==='1 item','One grid item is singular');
+  home();
+  direct(Array.from({length:3},(_,i)=>({id:'capture'+i,demo:i})));
+  $('stage').onpointerdown({clientX:200,clientY:200,pointerId:7});
+  $('stage').dispatchEvent(new PointerEvent('lostpointercapture',{pointerId:7}));
+  $('stage').onpointerdown(press(200,200));$('stage').onpointerup(press(20,201));
+  check(position===1,'A lost pointer capture is forgotten');
+  home();
+  direct([{id:'photo',demo:0},{id:'clip',demo:1,video:true}]);toggleGrid();
+  check(document.querySelector('#rail [data-index="0"]').getAttribute('aria-label')==='Picture 1' &&
+    document.querySelector('#rail [data-index="1"]').getAttribute('aria-label')==='Video 2','Grid buttons are named');
+  home();
+  $('files').onchange({target:{files:[new File(['picture'],'a.heic',{type:''})]}});
+  check(reading && items.length===1,'Preview keeps files named as photos or videos');
+  home();
+  const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden,album:$('album').hidden};
+  launch.set('resume','1');
+  device=onDevice({initialise:async()=>collection(3,{position:2})});
+  await init();
+  check(reading && position===2,'Resume reopens the saved set');
+  launch.delete('resume');device.restore();savedSet=[];home();
+  $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
+  $('shareTip').hidden=deviceCopy.shareTip;$('album').hidden=deviceCopy.album;
   console.log('GLIMPSE PASS '+results.length);
   return results.join('\n');
 }

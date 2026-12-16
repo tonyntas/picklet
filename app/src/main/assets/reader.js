@@ -73,11 +73,24 @@ function direct(list) {
   if(!items.length) return fail(Error('EMPTY'));
   begin();
 }
+function pictureNumber(index) {
+  return count(index+1)+' / '+count(items.length)+(complete?'':'…');
+}
 function counter() {
-  const total=count(items.length)+(complete?'':'…');
-  $('index').textContent=grid?total+' items':count(position+1)+' / '+total;
+  $('index').textContent=grid?itemCount(items.length)+(complete?'':'…'):pictureNumber(position);
   $('seek').max=String(items.length);$('seek').value=String(position+1);
   $('prev').disabled=position===0;$('next').disabled=position===items.length-1;
+}
+// Loading a full picture for every step of a drag would stall a large set, so only a pause or release loads one.
+function dragSeek(event) {
+  const index=+event.target.value-1;
+  $('index').textContent=pictureNumber(index);
+  clearTimeout(seekTimer);
+  seekTimer=setTimeout(()=>{seekTimer=null;go(index);},150);
+}
+function releaseSeek(event) {
+  clearTimeout(seekTimer);seekTimer=null;
+  go(+event.target.value-1);
 }
 function transform() {
   detail();

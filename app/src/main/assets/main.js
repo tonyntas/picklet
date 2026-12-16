@@ -2,18 +2,6 @@
 const launch=new URLSearchParams(location.search);
 const appVersion=launch.get('version');
 if(appVersion) $('version').textContent='v'+appVersion;
-function setSafeArea(top,right,bottom,left) {
-  const style=document.documentElement.style;
-  style.setProperty('--safe-top',top+'px');style.setProperty('--safe-right',right+'px');
-  style.setProperty('--safe-bottom',bottom+'px');style.setProperty('--safe-left',left+'px');
-}
-function handleBack() {
-  if(!$('movie').hidden) closeVideo();
-  else if(grid) toggleGrid();
-  else if(reading) { $('reader').classList.remove('clean');tip('Hold the padlock to finish'); }
-  else if(!$('home').hidden) end();
-  else home();
-}
 $('settingsButton').onclick=openSettings;
 $('settingsDone').onclick=()=>show(panelBeforeSettings);
 $('autoplay').onchange=changeAutoplay;
@@ -29,10 +17,11 @@ $('tiles').onscroll=()=>{ cancelAnimationFrame(drawTimer);drawTimer=requestAnima
 window.onresize=()=>grid?renderGrid():transform();
 $('toggle').onclick=toggleGrid;
 $('next').onclick=()=>go(position+1);$('prev').onclick=()=>go(position-1);
-$('seek').oninput=event=>go(+event.target.value-1);
+$('seek').oninput=dragSeek;
+$('seek').onchange=releaseSeek;
 $('stage').onpointerdown=startGesture;
 $('stage').onpointermove=moveGesture;
-$('stage').onpointercancel=cancelGesture;
+$('stage').onpointercancel=$('stage').onlostpointercapture=cancelGesture;
 $('stage').onpointerup=endGesture;
 $('exit').onpointerdown=startExitHold;
 $('exit').onpointerup=$('exit').onpointercancel=$('exit').onlostpointercapture=cancelExitHold;
@@ -68,6 +57,8 @@ async function init() {
   if(shared>0) showPreparing(shared);
   await loadPreferences();
   await collectionChanged(false);
+  // Native reloads the page with resume=1 after it was torn down mid-viewing, so the child is not left on the home screen.
+  if(launch.get('resume')==='1' && currentPanel==='home' && savedSet.length) continueViewing();
 }
 // Native calls the page only through this object, so freezing it keeps that surface fixed.
 window.GlimpseBridge=Object.freeze({

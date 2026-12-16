@@ -11,11 +11,17 @@ function imageURL(item,tile=false) {
   if (tile) parameters.set('size','tile');
   return '/image?'+parameters;
 }
+const videoName=/\.(mp4|mov|3gp|webm|mkv|m4v|avi)$/i;
+const pictureName=/\.(heic|heif|jpe?g|png|gif|webp)$/i;
+// Some browsers leave the type empty for formats they cannot decode themselves, such as HEIC.
+function isMediaFile(file) {
+  return /^(image|video)\//i.test(file.type) || videoName.test(file.name) || pictureName.test(file.name);
+}
 function classify(files) {
   const pairs=new Map();
   const list=files.map((entry,id)=>{
     const name=entry.name||'', mime=entry.mime||'';
-    const video=mime.startsWith('video/') || /\.(mp4|mov|3gp|webm|mkv|m4v|avi)$/i.test(name);
+    const video=mime.startsWith('video/') || videoName.test(name);
     const stem=name.toLowerCase().replace(/\.[^.]+$/,'');
     const result={...entry,id,video};
     if(stem && /\.(mov|heic|heif|jpe?g)$/i.test(name)) {

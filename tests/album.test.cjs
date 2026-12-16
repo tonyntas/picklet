@@ -29,12 +29,19 @@ for(const count of [1,299,300,301,1212,5000,20000]) test('progressive load '+cou
   assert.equal(n,count);
   assert.equal(pages,Math.ceil(count/300));
 });
-test('fail on repeated pagination tokens, unexpected hosts, partial data and denial', async()=>{
-  for (const fn of [()=>first([item(0)],'same'),req=>req.body?next([item(1)],'same'):first([item(0)],'same'),
-    ()=>first([item(0),['id',['https://example.com/download']]]),()=>first([item(1),{}]),()=>'<html>sign in</html>',
-    req=>req.body?'error':first([item(0)],'next'),()=>{throw Error('ACCESS');},()=>first([]),album(20001)]) {
-    await assert.rejects(collect(fn),/FORMAT|ACCESS|EMPTY/);
-  }
+const failures=[
+  ['repeated token, first page',()=>first([item(0)],'same'),'FORMAT'],
+  ['repeated token, continuation',request=>request.body?next([item(1)],'same'):first([item(0)],'same'),'FORMAT'],
+  ['unexpected host',()=>first([item(0),['id',['https://example.com/download']]]),'FORMAT'],
+  ['bad row',()=>first([item(1),{}]),'FORMAT'],
+  ['sign-in page',()=>'<html>sign in</html>','FORMAT'],
+  ['broken continuation',request=>request.body?'error':first([item(0)],'next'),'FORMAT'],
+  ['denial',()=>{throw Error('ACCESS');},'ACCESS'],
+  ['empty album',()=>first([]),'EMPTY'],
+  ['more than 20,000 items',album(20001),'FORMAT']
+];
+for(const [name,serve,expectedError] of failures) test('reject '+name,async()=>{
+  await assert.rejects(collect(serve),{message:expectedError});
 });
 test('ignore repeated photos and retain video',async()=>{
   const movie=item(1);movie[9]={'76647426':[1]};

@@ -6,7 +6,7 @@ const test=name=>fs.readFileSync(path.join(__dirname,name),'utf8');
 let html=read('index.html').replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style>')
 .replace("script-src 'self';","script-src 'unsafe-inline';").replace("connect-src 'self'","connect-src 'none'");
 const scripts=['album.js','common.js','state.js','bridge.js','media.js','reader.js','grid.js','panels.js','main.js'];
-const scriptTag=new RegExp('<script src="('+scripts.map(file=>file.replace('.','\\.')).join('|')+')"></script>','g');
+const scriptTag=new RegExp('<script src="('+scripts.map(file=>file.replaceAll('.','\\.')).join('|')+')"></script>','g');
 const inlined=[];
 html=html.replace(scriptTag,(tag,file)=>{inlined.push(file);return '<script>\n'+read(file)+'\n</script>';});
 if(html.includes('<script src=') || inlined.join()!==scripts.join())

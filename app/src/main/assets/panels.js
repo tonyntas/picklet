@@ -29,19 +29,20 @@ function chooseSet(list) {
   clear();items=list;complete=true;show('review');updateReview();
 }
 function chooseFiles(files) {
-  chooseSet(classify([...files].filter(file=>/^(image|video)\//i.test(file.type)).map(file=>({file,name:file.name,mime:file.type}))));
+  chooseSet(classify([...files].filter(isMediaFile).map(file=>({file,name:file.name,mime:file.type}))));
 }
 function clearImages() {
   $('frame').replaceChildren();$('samples').replaceChildren();$('rail').replaceChildren();
   for (const image of cache.values()) image.removeAttribute('src');
   cache.clear();
-  for (const item of items) if(item.objectUrl) URL.revokeObjectURL(item.objectUrl);
+  for (const item of items) if(item.objectUrl) { URL.revokeObjectURL(item.objectUrl);delete item.objectUrl; }
 }
 function clear() {
   closeVideo();detailImage=null;autoplayed=null;
   $('playClip').hidden=$('preparing').hidden=$('visitOnly').hidden=$('addMore').hidden=true;
   session++;
   controller?.abort();clearInterval(watcher);clearTimeout(holdTimer);cancelAnimationFrame(drawTimer);
+  clearTimeout(seekTimer);seekTimer=null;
   $('exit').classList.remove('holding');clearImages();items=[];source=null;complete=busy=reading=grid=ready=false;
   $('url').value='';$('files').value='';lastTap=null;pointers.clear();tip('');
   $('reader').classList.remove('clean');$('tiles').hidden=true;$('bottom').hidden=false;$('stage').hidden=false;
@@ -77,13 +78,16 @@ function showCollection(data,picked) {
   if(data.lost>0) say(data.lost===1?'1 item is no longer available and was removed from the set.':
     count(data.lost)+' items are no longer available and were removed from the set.');
 }
+// Replies can arrive out of order, and an older one would bring back a set that has since changed.
 async function collectionChanged(picked) {
+  const request=++collectionRequest;
   try {
     const data=await Native.initialise();
+    if(request!==collectionRequest) return;
     if(data.error) throw Error('FORMAT');
     if(data.text) { home();$('url').value=Album.link(data.text);$('album').open=true;return; }
     showCollection(data,picked);
-  } catch(error) { fail(error); }
+  } catch(error) { if(request===collectionRequest) fail(error); }
 }
 function continueViewing() {
   clear();items=savedSet;complete=true;begin(savedPosition);
@@ -93,7 +97,7 @@ function resetNewSet() {
   $('newSet').textContent='Start a new set';
 }
 // Clearing hands every item's access back to Android and cannot be undone, so it takes a second tap.
-function startNewSet() {
+async function startNewSet() {
   if(!newSetTimer) {
     $('newSet').textContent='Tap again to remove all '+itemCount(savedSet.length);
     newSetTimer=setTimeout(resetNewSet,4000);
@@ -101,19 +105,37 @@ function startNewSet() {
   }
   resetNewSet();
   if(!Native.onDevice) { savedSet=[];savedPosition=0;home();return; }
-  Native.clearSet().then(()=>collectionChanged(false)).then(()=>Native.pick()).catch(()=>{});
+  if(!await succeeded(Native.clearSet())) return say('Could not clear the set. Please try again.');
+  await collectionChanged(false);
+  Native.pick();
 }
 // The batch is saved as soon as it arrives, so cancelling the review must take it out again.
-function cancelReview() {
+async function cancelReview() {
   if(!Native.onDevice || items!==savedSet) return home();
-  Native.discardBatch().then(()=>collectionChanged(false)).catch(()=>home());
+  if(!await succeeded(Native.discardBatch())) return say('Could not cancel this batch. Please try again.');
+  await collectionChanged(false);
+}
+// Native changes nothing when it cannot save, so a failed request leaves the page where it is.
+function succeeded(request) {
+  return request.then(response=>response.ok,()=>false);
 }
 function end() {
   if(Native.onDevice) Native.finish();
   else home();
 }
+function handleBack() {
+  if(!$('movie').hidden) return closeVideo();
+  if(grid) return toggleGrid();
+  switch(currentPanel) {
+    case 'reader': $('reader').classList.remove('clean');tip('Hold the padlock to finish');break;
+    case 'settings': show(panelBeforeSettings);break;
+    case 'review': cancelReview();break;
+    case 'guide': home();break;
+    case 'home': end();break;
+  }
+}
 function fail(error) {
-  const locked=reading;
+  const locked=reading,link=source;
   if(locked && Native.onDevice) Native.stopAll();
   clear();
   const message = {
@@ -128,6 +150,7 @@ function fail(error) {
     reading=true;show('reader');$('bottom').hidden=true;$('toggle').hidden=true;$('index').textContent='Viewing paused';
     $('missing').textContent=message;$('missing').hidden=false;return;
   }
+  if(link) $('url').value=link;
   show('home');say(message);
 }
 async function transport(request,signal) {
