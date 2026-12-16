@@ -22,7 +22,7 @@ header,.brand{display:flex;align-items:center;justify-content:space-between}
 .headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid #ccd5c9}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:24px 0 16px;text-align:center;display:flex;flex-direction:column;gap:12px}
 section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
-#settings,#guide{margin-top:8px}
+#settings,#guide,#privacy{margin-top:8px}
 
 
 
@@ -34,7 +34,7 @@ p{color:#566a62;font-size:16px;line-height:1.55;margin:15px 0 23px}
 section button{width:100%;border-radius:17px}button.primary{background:var(--pine);color:white;min-height:57px;font-size:17px;box-shadow:0 4px 0 #10362d}
 small{display:block;font-size:13px;line-height:1.5;color:#596860}
 #notice{background:#ffe4d8;color:#85391b;padding:16px;border-radius:12px;margin:0 auto}
-#guide{text-align:left;max-width:450px;gap:6px}#guide h2{margin-bottom:8px}#guide h3{margin-top:18px}#guide .primary{margin-top:24px}
+#guide,#privacy{text-align:left;max-width:450px;gap:6px}#guide h2,#privacy h2{margin-bottom:8px}#guide h3,#privacy h3{margin-top:18px}#guide .primary,#privacy .primary{margin-top:24px}
 #samples{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#samples img{border-radius:13px;width:31%;aspect-ratio:1;object-fit:cover;background:#d2dfd0}
 #reader{user-select:none;position:fixed;top:0;left:0;bottom:0;right:0;background:#000;color:#fff;overflow:hidden}
 #stage,#frame{position:absolute;top:0;left:0;bottom:0;right:0;touch-action:none;overflow:hidden;display:grid;place-items:center}
@@ -128,11 +128,38 @@ button.quiet{background:none;min-height:44px;font-size:15px;color:#195246}#newSe
 <p>Open an album or a person in Google Photos, select pictures or videos and tap Share → Glimpse. Android allows up to about 285 items in one share. Shared items join the current set for this visit only and need sharing again after Glimpse closes.</p>
 <h3>Before handing over</h3>
 <p>Check the pictures first. Face matching can include mistakes. Pin Glimpse using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
-<button class="primary" id="done">Got it</button></section>
+<button class="primary" id="done">Got it</button>
+<button class="quiet" id="guidePrivacy">Privacy policy</button></section>
 <section id="settings" hidden>
 <h2>Settings</h2>
 <label class="setting"><span><strong>Auto-play</strong><small>Play videos and motion photos as soon as they appear</small></span><input type="checkbox" id="autoplay" role="switch"></label>
 <button class="primary" id="settingsDone">Done</button>
+<button class="quiet" id="settingsPrivacy">Privacy policy</button>
+</section>
+<section id="privacy" hidden>
+<h2>Privacy policy</h2>
+<p>Effective date: 16 December 2026</p>
+<h3>Who this applies to</h3>
+<p>This policy covers Glimpse for Android, a photo viewer by &lt;developer name&gt;.</p>
+<h3>What Glimpse does</h3>
+<p>Glimpse lets a parent choose photos and videos on their phone and hand the phone to a child, who sees only those items. It can only show them. It cannot change, delete or send them.</p>
+<h3>No accounts, ads or tracking</h3>
+<p>Glimpse has no accounts, ads, analytics or tracking. It has no internet access and never goes online. It also turns off the usage statistics that Android's built-in web viewer can send. If a photo is stored only online, Android or the app that holds it may download it, but Glimpse itself never connects.</p>
+<h3>What stays on your phone</h3>
+<p>For the photos and videos you choose, Glimpse keeps only references in its private storage on your phone: the address Android gives each item, its name and its type. It also keeps the last picture viewed and the auto-play setting. It never makes copies of your photos or videos.</p>
+<p>Items shared with Glimpse from another app are kept only while Glimpse is open. They are never saved.</p>
+<p>Nothing is included in backups or transferred to a new phone.</p>
+<h3>No data collected</h3>
+<p>Glimpse does not collect any data from children or anyone else, and shares nothing. Nothing it keeps leaves your phone.</p>
+<h3>Permissions</h3>
+<p>Glimpse asks for no Android permissions. It can read only the items you choose in the photo picker or share with it, through access that Android grants for each item.</p>
+<h3>Deleting everything</h3>
+<p>Tap Start a new set on the home screen and confirm to remove the list and hand back access to every item. Uninstalling Glimpse removes everything it keeps, including the auto-play setting.</p>
+<h3>Changes to this policy</h3>
+<p>If this policy changes, the updated version will appear in the app and on its web page, with a new effective date.</p>
+<h3>Contact</h3>
+<p>Questions about this policy: &lt;support email&gt;</p>
+<button class="primary" id="privacyDone">Done</button>
 </section>
 <section id="review" hidden>
 <div id="preparing" class="spinner" role="progressbar" aria-label="Preparing selection" hidden></div>
@@ -188,7 +215,7 @@ let items=[],position=0,grid=false,ready=false,reading=false;
 let tipTimer,holdTimer,drawTimer;
 let pointers=new Map(),zoom=1,x=0,y=0,startPoint,pinch,lastTap=null;
 const cache=new Map();
-let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home';
+let autoplay=false,autoplayed=null,clipCount=0,activeClip=null,currentPanel='home',panelBeforeSettings='home',panelBeforePrivacy='home';
 let detailImage=null;
 let savedSet=[],savedPosition=0,starting=true;
 let newSetTimer=null,positionTimer=null,seekTimer=null,collectionRequest=0,collectionShown=0,arrivalPending=false;
@@ -532,7 +559,7 @@ function show(panel) {
   currentPanel=panel;
   $('landing').hidden=panel==='reader';
   $('reader').hidden=panel!=='reader';
-  for(const name of ['home','guide','review','settings']) $(name).hidden=name!==panel;
+  for(const name of ['home','guide','review','settings','privacy']) $(name).hidden=name!==panel;
   $('help').hidden=panel!=='home';
   $('settingsButton').hidden=!Native.onDevice || (panel!=='home' && panel!=='review');
   if(Native.onDevice) Native.setSystemBarsVisible(panel!=='reader');
@@ -542,6 +569,10 @@ function openSettings() {
   panelBeforeSettings=currentPanel;
   $('autoplay').checked=autoplay;
   show('settings');
+}
+function openPrivacy() {
+  panelBeforePrivacy=currentPanel;
+  show('privacy');
 }
 function changeAutoplay(event) {
   autoplay=event.target.checked;
@@ -674,6 +705,7 @@ function handleBack() {
   switch(currentPanel) {
     case 'reader': $('reader').classList.remove('clean');tip('Hold the padlock to finish');break;
     case 'settings': show(panelBeforeSettings);break;
+    case 'privacy': show(panelBeforePrivacy);break;
     case 'review': cancelReview();break;
     case 'guide': home();break;
     case 'home': end();break;
@@ -728,6 +760,8 @@ const appVersion=launch.get('version');
 if(appVersion) $('version').textContent='v'+appVersion;
 $('settingsButton').onclick=openSettings;
 $('settingsDone').onclick=()=>show(panelBeforeSettings);
+$('settingsPrivacy').onclick=$('guidePrivacy').onclick=openPrivacy;
+$('privacyDone').onclick=()=>show(panelBeforePrivacy);
 $('autoplay').onchange=changeAutoplay;
 $('playClip').onclick=playCurrent;
 $('movieClose').onclick=closeVideo;$('movie').onended=closeVideo;
@@ -769,8 +803,8 @@ async function init() {
 }
 async function startUp() {
   if(!Native.onDevice) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button>';
-    $('returnHome').onclick=home;
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button><button class="quiet" id="guidePrivacy">Privacy policy</button>';
+    $('returnHome').onclick=home;$('guidePrivacy').onclick=openPrivacy;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';
     return;
@@ -1007,6 +1041,31 @@ async function run() {
   $('files').onchange({target:{files:[new File(['picture'],'a.heic',{type:''})]}});
   check(reading && items.length===1,'Preview keeps files named as photos or videos');
   home();
+  device=onDevice({initialise:async()=>({error:true})});
+  await collectionChanged(false);
+  check(!$('home').hidden && !$('notice').hidden &&
+    $('notice').textContent==='This share could not be read. Try choosing the photos and videos in Glimpse instead.',
+    'An unreadable share explains itself');
+  device.restore();savedSet=[];home();
+  $('help').click();$('guidePrivacy').click();
+  const privacyOpenedFromGuide=!$('privacy').hidden && $('guide').hidden &&
+    $('privacy').textContent.includes('16 December 2026');
+  $('privacyDone').click();
+  const doneReturnedToGuide=!$('guide').hidden && $('privacy').hidden;
+  $('guidePrivacy').click();handleBack();
+  check(privacyOpenedFromGuide && doneReturnedToGuide && !$('guide').hidden && $('privacy').hidden,
+    'Privacy policy opens from the guide and returns');
+  home();
+  device=onDevice();
+  showCollection(collection(5,{shared:2}),false);
+  openSettings();$('settingsPrivacy').click();
+  const privacyOpenedFromSettings=!$('privacy').hidden && $('settings').hidden;
+  handleBack();
+  const backReturnedToSettings=!$('settings').hidden && $('privacy').hidden;
+  $('settingsDone').click();
+  check(privacyOpenedFromSettings && backReturnedToSettings && !$('review').hidden,
+    'Privacy policy opens from settings and returns');
+  device.restore();savedSet=[];home();
   const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden};
   launch.set('resume','1');
   device=onDevice({initialise:async()=>collection(3,{position:2})});

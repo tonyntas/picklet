@@ -204,6 +204,31 @@ async function run() {
   $('files').onchange({target:{files:[new File(['picture'],'a.heic',{type:''})]}});
   check(reading && items.length===1,'Preview keeps files named as photos or videos');
   home();
+  device=onDevice({initialise:async()=>({error:true})});
+  await collectionChanged(false);
+  check(!$('home').hidden && !$('notice').hidden &&
+    $('notice').textContent==='This share could not be read. Try choosing the photos and videos in Glimpse instead.',
+    'An unreadable share explains itself');
+  device.restore();savedSet=[];home();
+  $('help').click();$('guidePrivacy').click();
+  const privacyOpenedFromGuide=!$('privacy').hidden && $('guide').hidden &&
+    $('privacy').textContent.includes('16 December 2026');
+  $('privacyDone').click();
+  const doneReturnedToGuide=!$('guide').hidden && $('privacy').hidden;
+  $('guidePrivacy').click();handleBack();
+  check(privacyOpenedFromGuide && doneReturnedToGuide && !$('guide').hidden && $('privacy').hidden,
+    'Privacy policy opens from the guide and returns');
+  home();
+  device=onDevice();
+  showCollection(collection(5,{shared:2}),false);
+  openSettings();$('settingsPrivacy').click();
+  const privacyOpenedFromSettings=!$('privacy').hidden && $('settings').hidden;
+  handleBack();
+  const backReturnedToSettings=!$('settings').hidden && $('privacy').hidden;
+  $('settingsDone').click();
+  check(privacyOpenedFromSettings && backReturnedToSettings && !$('review').hidden,
+    'Privacy policy opens from settings and returns');
+  device.restore();savedSet=[];home();
   const deviceCopy={intro:$('intro').textContent,note:$('note').textContent,shareTip:$('shareTip').hidden};
   launch.set('resume','1');
   device=onDevice({initialise:async()=>collection(3,{position:2})});

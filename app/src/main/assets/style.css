@@ -14,7 +14,7 @@ header,.brand{display:flex;align-items:center;justify-content:space-between}
 .headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid #ccd5c9}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:24px 0 16px;text-align:center;display:flex;flex-direction:column;gap:12px}
 section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
-#settings,#guide{margin-top:8px}
+#settings,#guide,#privacy{margin-top:8px}
 
 
 
@@ -26,7 +26,7 @@ p{color:#566a62;font-size:16px;line-height:1.55;margin:15px 0 23px}
 section button{width:100%;border-radius:17px}button.primary{background:var(--pine);color:white;min-height:57px;font-size:17px;box-shadow:0 4px 0 #10362d}
 small{display:block;font-size:13px;line-height:1.5;color:#596860}
 #notice{background:#ffe4d8;color:#85391b;padding:16px;border-radius:12px;margin:0 auto}
-#guide{text-align:left;max-width:450px;gap:6px}#guide h2{margin-bottom:8px}#guide h3{margin-top:18px}#guide .primary{margin-top:24px}
+#guide,#privacy{text-align:left;max-width:450px;gap:6px}#guide h2,#privacy h2{margin-bottom:8px}#guide h3,#privacy h3{margin-top:18px}#guide .primary,#privacy .primary{margin-top:24px}
 #samples{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#samples img{border-radius:13px;width:31%;aspect-ratio:1;object-fit:cover;background:#d2dfd0}
 #reader{user-select:none;position:fixed;top:0;left:0;bottom:0;right:0;background:#000;color:#fff;overflow:hidden}
 #stage,#frame{position:absolute;top:0;left:0;bottom:0;right:0;touch-action:none;overflow:hidden;display:grid;place-items:center}

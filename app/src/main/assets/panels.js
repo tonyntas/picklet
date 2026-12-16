@@ -3,7 +3,7 @@ function show(panel) {
   currentPanel=panel;
   $('landing').hidden=panel==='reader';
   $('reader').hidden=panel!=='reader';
-  for(const name of ['home','guide','review','settings']) $(name).hidden=name!==panel;
+  for(const name of ['home','guide','review','settings','privacy']) $(name).hidden=name!==panel;
   $('help').hidden=panel!=='home';
   $('settingsButton').hidden=!Native.onDevice || (panel!=='home' && panel!=='review');
   if(Native.onDevice) Native.setSystemBarsVisible(panel!=='reader');
@@ -13,6 +13,10 @@ function openSettings() {
   panelBeforeSettings=currentPanel;
   $('autoplay').checked=autoplay;
   show('settings');
+}
+function openPrivacy() {
+  panelBeforePrivacy=currentPanel;
+  show('privacy');
 }
 function changeAutoplay(event) {
   autoplay=event.target.checked;
@@ -145,6 +149,7 @@ function handleBack() {
   switch(currentPanel) {
     case 'reader': $('reader').classList.remove('clean');tip('Hold the padlock to finish');break;
     case 'settings': show(panelBeforeSettings);break;
+    case 'privacy': show(panelBeforePrivacy);break;
     case 'review': cancelReview();break;
     case 'guide': home();break;
     case 'home': end();break;
