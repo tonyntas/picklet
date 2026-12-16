@@ -3,6 +3,7 @@ package uk.glimpse.viewer;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class SavedSetTest {
@@ -22,7 +23,7 @@ public final class SavedSetTest {
         loadingManyEntriesIsLinear();
         removingABatchReturnsItsRememberedItemsAndClampsThePosition();
         reconcilingDropsItemsWithoutAccess();
-        serialisedLinesMatchWhatSaveWrites();
+        serialisedLinesMatchWhatWriteStores();
         System.out.println("SavedSet PASS");
     }
 
@@ -145,14 +146,17 @@ public final class SavedSetTest {
 
     private static void loadingManyEntriesIsLinear() throws IOException {
         File file=temporaryFile();
-        SavedSet set=SavedSet.load(file);
-        for(int index=0;index<20_000;index++) set.add("content://a/"+index,"","image/jpeg",true);
-        SavedSet.write(set.file(),set.serialise());
+        // Built as lines because adding one at a time copies the ordered list on every add.
+        List<String> lines=new ArrayList<>();
+        lines.add("glimpse-set 1");
+        lines.add("position 0");
+        for(int index=0;index<100_000;index++) lines.add("image/jpeg\t\tcontent://a/"+index);
+        SavedSet.write(file,lines);
         long started=System.nanoTime();
         SavedSet reloaded=SavedSet.load(file);
         long elapsedMilliseconds=(System.nanoTime()-started)/1_000_000;
-        check(reloaded.size()==20_000,"every entry reloads");
-        check(elapsedMilliseconds<2_000,"loading 20,000 entries took "+elapsedMilliseconds+" ms");
+        check(reloaded.size()==100_000,"every entry reloads");
+        check(elapsedMilliseconds<2_000,"loading 100,000 entries took "+elapsedMilliseconds+" ms");
     }
 
     private static void removingABatchReturnsItsRememberedItemsAndClampsThePosition() throws IOException {
@@ -179,7 +183,7 @@ public final class SavedSetTest {
                 "items without access are dropped, visit-only items are left alone");
     }
 
-    private static void serialisedLinesMatchWhatSaveWrites() throws IOException {
+    private static void serialisedLinesMatchWhatWriteStores() throws IOException {
         File file=temporaryFile();
         SavedSet set=SavedSet.load(file);
         set.add("content://a/1","one.jpg","image/jpeg",true);

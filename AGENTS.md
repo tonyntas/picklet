@@ -5,7 +5,7 @@ Read-only Android photo viewer for handing a phone to a child, focused on offlin
 ## Architecture that is not obvious from filenames
 
 - There is deliberately **no WebView JavaScript interface**. Page → native goes through `fetch` or navigation to `https://appassets.androidplatform.net/...`, intercepted in `MainActivity.serve` (`/init`, `/image`, `/motion`, `/stop`, `/position`, `/clear`, `/discard`, `/preferences`, `/system-bars`, `/data`) or `shouldOverrideUrlLoading` (`/play?`, `/pick`, `/finish`). Native → page uses `evaluateJavascript` calling global functions such as `collectionChanged`, `clipClosed`, `setSafeArea`, `go`, `handleBack`.
-- `serve` runs on WebView background threads; picker results arrive on the main thread. Access to `SavedSet` in `MainActivity` is guarded by the activity's monitor.
+- `serve` runs on WebView background threads; picker results arrive on the main thread. `MediaLibrary` owns the `SavedSet`, grants, generation and saving order, and every method is thread-safe. Its file lock is taken before its monitor, never while holding it.
 - `SavedSet` keeps the parent's set as references only (URI, name, MIME type) plus the last position, in `filesDir/saved-set`. Image addresses carry a `set` generation from `/init` because positions are reused by the next set and the WebView can reuse an already loaded image for an identical address. Picked items get persistable grants and survive restarts. Items received through the share sheet **cannot** be persisted, so they are visit-only and never written to disk.
 - `viewer.js` checks `const android=location.origin===...` to tell the device from the browser preview. Album links, pick, settings and autoplay only run on Android.
 - Native video plays in an ExoPlayer overlay above the WebView. `SwipeLayout` turns swipes on that overlay into `go(position±1)`. Motion clips use a non-clickable overlay so touches fall through to the page.
@@ -17,7 +17,7 @@ Read-only Android photo viewer for handing a phone to a child, focused on offlin
 - Album logic tests: `node --test tests/album.test.cjs`.
 - Browser tests (real DOM in headless Chrome): `tests/run-browser.sh`. Prints `GLIMPSE PASS <n>` or `GLIMPSE FAIL <reason>`. Needs Google Chrome at the macOS path, or set `CHROME`.
 - Java unit tests (plain `javac`, no JUnit or Android):
-  `javac -d build/classes app/src/main/java/uk/glimpse/viewer/{PhotosHttp,SavedSet}.java tests/PhotosHttpTest.java tests/SavedSetTest.java && java -cp build/classes uk.glimpse.viewer.PhotosHttpTest && java -cp build/classes uk.glimpse.viewer.SavedSetTest`
+  `javac -d build/classes app/src/main/java/uk/glimpse/viewer/{PhotosHttp,SavedSet,MediaLibrary}.java tests/*Test.java && java -cp build/classes uk.glimpse.viewer.PhotosHttpTest && java -cp build/classes uk.glimpse.viewer.SavedSetTest && java -cp build/classes uk.glimpse.viewer.MediaLibraryTest`
 - There is no Android instrumentation test harness. Activity glue is verified by the build plus a device check.
 
 ## Gotchas

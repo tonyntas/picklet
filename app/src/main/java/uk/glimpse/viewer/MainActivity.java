@@ -50,9 +50,8 @@ public final class MainActivity extends Activity {
     private void play(Uri request) {
         closeMovie();
         try {
-            String index=request.getQueryParameter("index");
             Uri media;
-            if(index!=null) media=mediaAt(Integer.parseInt(index));
+            if(request.getQueryParameter("index")!=null) media=localMedia(request);
             else {
                 String base=request.getQueryParameter("url");
                 PhotosHttp.check(base,true);
@@ -119,17 +118,11 @@ public final class MainActivity extends Activity {
     };
     private static final int PICK_REQUEST=1;
     private static final String SAVED_SET_FILE="saved-set";
+    private static final int NO_GENERATION=-1;
     private final ExecutorService background=Executors.newSingleThreadExecutor();
-    // Guarded by this activity's monitor: requests are served on WebView threads, picks arrive on the main thread.
-    private SavedSet collection;
-    private final ArrayList<Uri> pendingShare=new ArrayList<>();
+    private MediaLibrary library;
+    // Guarded by this activity's monitor: requests are served on WebView threads, shares arrive on the main thread.
     private String launchMessage;
-    private int generation, lostOnLaunch;
-    private List<String> lastBatch=Collections.emptyList();
-    private boolean photoPickerUsed;
-    // Taken before the activity's monitor, never while holding it, so file writes stay in snapshot order.
-    private final Object fileLock=new Object();
-    private final java.util.concurrent.atomic.AtomicBoolean positionSavePending=new java.util.concurrent.atomic.AtomicBoolean();
     private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
     private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
 
@@ -142,8 +135,8 @@ public final class MainActivity extends Activity {
             getWindow().setStatusBarColor(Color.TRANSPARENT);
             getWindow().setNavigationBarColor(Color.TRANSPARENT);
         }
-        collection=SavedSet.load(new File(getFilesDir(),SAVED_SET_FILE));
-        reconcileGrants();
+        library=new MediaLibrary(new File(getFilesDir(),SAVED_SET_FILE),new PersistedGrants(),background);
+        library.open();
         receiveShare(getIntent());
         setIntent(new Intent());
         web=new WebView(this);
@@ -177,6 +170,8 @@ public final class MainActivity extends Activity {
                     return serve(u);
                 } catch (PhotosHttp.Refused e) {
                     return failure(403);
+                } catch (MediaLibrary.StaleReference e) {
+                    return failure(404);
                 } catch (Exception e) {
                     Log.w(TAG,"Could not serve "+r.getUrl().getPath()+": "+e.getClass().getSimpleName());
                     return failure(503);
@@ -199,19 +194,16 @@ public final class MainActivity extends Activity {
 
     private void loadViewer() {
         Uri.Builder address=Uri.parse(ROOT+"index.html").buildUpon().appendQueryParameter("version",versionName());
-        int shared=pendingShareCount();
+        int shared=library.pendingShareCount();
         if(shared>0) address.appendQueryParameter("shared",String.valueOf(shared));
         web.loadUrl(address.build().toString());
-    }
-
-    private synchronized int pendingShareCount() {
-        return pendingShare.size();
     }
 
     private void receiveShare(Intent intent) {
         try { accept(intent); }
         catch(Exception unreadable) {
-            synchronized(this) { launchMessage="{\"error\":true}"; pendingShare.clear(); }
+            synchronized(this) { launchMessage="{\"error\":true}"; }
+            library.dropShare();
         }
     }
 
@@ -225,49 +217,31 @@ public final class MainActivity extends Activity {
                         android.os.ext.SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R)>=2);
     }
 
-    /** Android may drop old grants once its cap is reached, and a failed clear can leave grants behind. */
-    private void reconcileGrants() {
-        Set<String> granted=new HashSet<>();
-        for(UriPermission permission : getContentResolver().getPersistedUriPermissions())
-            if(permission.isReadPermission()) granted.add(permission.getUri().toString());
-        Set<String> inSet=new HashSet<>();
-        synchronized(this) {
-            Log.i(TAG,"Persisted grants: "+granted.size()+", saved items: "+collection.size());
-            // Losing every grant at once is far likelier to be a platform quirk than real revocation.
-            if(granted.isEmpty() && collection.size()>0) return;
-            lostOnLaunch=collection.reconcile(granted);
-            for(SavedSet.Entry entry : collection.entries()) inSet.add(entry.uri);
+    private final class PersistedGrants implements MediaLibrary.Grants {
+        @Override public Set<String> persisted() {
+            Set<String> granted=new HashSet<>();
+            for(UriPermission permission : getContentResolver().getPersistedUriPermissions())
+                if(permission.isReadPermission()) granted.add(permission.getUri().toString());
+            return granted;
         }
-        for(String uri : granted) if(!inSet.contains(uri)) release(uri);
-        if(lostOnLaunch>0) {
-            Log.w(TAG,lostOnLaunch+" saved items lost their access since the last visit");
-            saveCollection();
+
+        @Override public boolean take(String uri) {
+            try {
+                getContentResolver().takePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                return true;
+            } catch(SecurityException notPersistable) {
+                return false;
+            }
         }
-    }
 
-    private void release(String uri) {
-        try { getContentResolver().releasePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
-        catch(SecurityException alreadyReleased) {}
-    }
-
-    private int grantLimit() {
-        if(photoPickerUsed) return PHOTO_PICKER_GRANT_LIMIT;
-        return Build.VERSION.SDK_INT>=Build.VERSION_CODES.R?DOCUMENT_GRANT_LIMIT:DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11;
-    }
-
-    private void saveCollection() {
-        synchronized(fileLock) {
-            List<String> lines;
-            File file;
-            synchronized(this) { lines=collection.serialise(); file=collection.file(); }
-            try { SavedSet.write(file,lines); }
-            catch(IOException failure) { Log.w(TAG,"Could not save the set: "+failure.getClass().getSimpleName()); }
+        @Override public void release(String uri) {
+            try { getContentResolver().releasePersistableUriPermission(Uri.parse(uri),Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+            catch(SecurityException alreadyReleased) {}
         }
     }
 
     private void pickMedia() {
-        photoPickerUsed=photoPickerAvailable();
-        if(photoPickerUsed) {
+        if(photoPickerAvailable()) {
             int limit=android.provider.MediaStore.getPickImagesMaxLimit();
             Log.i(TAG,"Photo picker allows "+limit+" items per pick");
             Intent picker=new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES)
@@ -275,7 +249,6 @@ public final class MainActivity extends Activity {
             try { startActivityForResult(picker,PICK_REQUEST); return; }
             catch(ActivityNotFoundException unavailable) {
                 Log.w(TAG,"Photo picker unavailable, using the document picker");
-                photoPickerUsed=false;
             }
         }
         Intent documents=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
@@ -293,22 +266,14 @@ public final class MainActivity extends Activity {
             for(int i=0;i<clip.getItemCount();i++) if(clip.getItemAt(i).getUri()!=null) picked.add(clip.getItemAt(i).getUri());
         } else if(data.getData()!=null) picked.add(data.getData());
         if(picked.isEmpty()) return;
-        ArrayList<Uri> remembered=new ArrayList<>();
-        // Past the cap Android silently evicts the oldest grants, so extra items stay for this visit instead.
-        int available=grantLimit()-getContentResolver().getPersistedUriPermissions().size();
-        for(Uri uri : picked) {
-            if(remembered.size()>=available) break;
-            try {
-                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                remembered.add(uri);
-            } catch(SecurityException notPersistable) {
-                Log.w(TAG,"Picked item cannot be remembered, keeping it for this visit");
-            }
-        }
+        // The picker kind is not remembered because process death while the picker is open would lose it.
+        int grantLimit=photoPickerAvailable()?PHOTO_PICKER_GRANT_LIMIT:
+                Build.VERSION.SDK_INT>=Build.VERSION_CODES.R?DOCUMENT_GRANT_LIMIT:DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11;
         background.execute(()->{
             try {
-                addToCollection(picked,remembered);
-                Log.i(TAG,"Picked "+picked.size()+" items, "+remembered.size()+" remembered");
+                List<MediaLibrary.Description> descriptions=MediaSupport.describe(getContentResolver(),picked);
+                int remembered=library.addPicked(addresses(picked),descriptions,grantLimit);
+                Log.i(TAG,"Picked "+picked.size()+" items, "+remembered+" remembered");
             } catch(Exception failure) {
                 Log.w(TAG,"Could not add picked items: "+failure.getClass().getSimpleName());
             }
@@ -316,41 +281,35 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** Returns how many items were new to the set. */
-    private int addToCollection(List<Uri> items,Collection<Uri> remembered) throws Exception {
-        List<String[]> descriptions=MediaSupport.describe(getContentResolver(),items);
-        ArrayList<String> added=new ArrayList<>();
-        synchronized(this) {
-            for(int i=0;i<items.size();i++) {
-                String[] description=descriptions.get(i);
-                String uri=items.get(i).toString();
-                if(description==null) continue;
-                if(collection.add(uri,description[0],description[1],remembered.contains(items.get(i)))==1) added.add(uri);
-            }
-            lastBatch=added;
-        }
-        saveCollection();
-        return added.size();
+    private static List<String> addresses(Collection<Uri> uris) {
+        List<String> addresses=new ArrayList<>(uris.size());
+        for(Uri uri : uris) addresses.add(uri.toString());
+        return addresses;
     }
 
-    private synchronized Uri mediaAt(int index) {
-        return Uri.parse(collection.get(index).uri);
+    private static List<Uri> parsed(List<String> addresses) {
+        List<Uri> uris=new ArrayList<>(addresses.size());
+        for(String address : addresses) uris.add(Uri.parse(address));
+        return uris;
+    }
+
+    /** Positions are reused by the next set, so a request without its set generation is refused. */
+    private Uri localMedia(Uri request) throws MediaLibrary.StaleReference {
+        int index=Integer.parseInt(request.getQueryParameter("index"));
+        String set=request.getQueryParameter("set");
+        return Uri.parse(library.uriAt(index,set==null?NO_GENERATION:Integer.parseInt(set)));
     }
 
     private String collectionJson(int shared) throws org.json.JSONException {
+        MediaLibrary.Snapshot snapshot=library.snapshot();
         JSONArray media=new JSONArray();
-        synchronized(this) {
-            List<SavedSet.Entry> entries=collection.entries();
-            for(int i=0;i<entries.size();i++) {
-                SavedSet.Entry entry=entries.get(i);
-                media.put(new JSONObject().put("local",i).put("name",entry.name).put("mime",entry.mime));
-            }
-            JSONObject result=new JSONObject().put("media",media).put("position",collection.position())
-                    .put("visitOnly",collection.visitOnlyCount()).put("shared",shared)
-                    .put("generation",generation).put("lost",lostOnLaunch);
-            lostOnLaunch=0;
-            return result.toString();
+        for(int i=0;i<snapshot.entries.size();i++) {
+            SavedSet.Entry entry=snapshot.entries.get(i);
+            media.put(new JSONObject().put("local",i).put("name",entry.name).put("mime",entry.mime));
         }
+        return new JSONObject().put("media",media).put("position",snapshot.position)
+                .put("visitOnly",snapshot.visitOnly).put("shared",shared)
+                .put("generation",snapshot.generation).put("lost",snapshot.lost).toString();
     }
 
     /** Photos draw behind the system bars, so the page needs the obscured edges to keep controls reachable. */
@@ -406,6 +365,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         if(web!=null) web.onPause();
         closeMovie();
+        library.flush();
         super.onPause();
     }
     @Override public void onBackPressed() {
@@ -423,7 +383,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         closeMovie();
         tiles.evictAll();
-        background.shutdownNow();
+        background.shutdown();
         http.close();
         if(web!=null) {
             ((ViewGroup)web.getParent()).removeView(web);
@@ -461,7 +421,7 @@ public final class MainActivity extends Activity {
         if(selected.isEmpty() || selected.size()>20000) throw new IOException();
         for(Uri u : selected)
             if (u==null || !"content".equals(u.getScheme()) || u.getAuthority()==null) throw new IOException();
-        synchronized(this) { pendingShare.clear(); pendingShare.addAll(selected); }
+        library.holdShare(addresses(selected));
     }
     private WebResourceResponse serve(Uri u) throws Exception {
         String path=u.getPath();
@@ -471,40 +431,28 @@ public final class MainActivity extends Activity {
         }
         if ("/init".equals(path)) {
             String message;
-            ArrayList<Uri> shared;
             synchronized(this) {
                 message=launchMessage;
                 launchMessage=null;
-                shared=new ArrayList<>(pendingShare);
-                pendingShare.clear();
             }
-            if(message==null && !shared.isEmpty()) addToCollection(shared,Collections.emptySet());
+            List<String> shared=library.takeShare();
+            if(message==null && !shared.isEmpty())
+                library.addShared(shared,MediaSupport.describe(getContentResolver(),parsed(shared)));
             String json=message!=null?message:collectionJson(shared.size());
             return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
         }
         if ("/position".equals(path)) {
-            int index=Integer.parseInt(u.getQueryParameter("index"));
-            synchronized(this) { collection.position(index); }
-            if(positionSavePending.compareAndSet(false,true)) background.execute(()->{
-                positionSavePending.set(false);
-                saveCollection();
-            });
+            library.rememberPosition(Integer.parseInt(u.getQueryParameter("index")));
             return bytes("text/plain",new byte[0]);
         }
         if ("/clear".equals(path)) {
-            List<String> released;
-            synchronized(this) { released=collection.clear(); generation++; lastBatch=Collections.emptyList(); }
-            for(String uri : released) release(uri);
+            library.clear();
             tiles.evictAll();
-            saveCollection();
             return bytes("text/plain",new byte[0]);
         }
         if ("/discard".equals(path)) {
-            List<String> released;
-            synchronized(this) { released=collection.remove(lastBatch); generation++; lastBatch=Collections.emptyList(); }
-            for(String uri : released) release(uri);
+            library.discardLastBatch();
             tiles.evictAll();
-            saveCollection();
             return bytes("text/plain",new byte[0]);
         }
         if ("/stop".equals(path)) {
@@ -524,7 +472,7 @@ public final class MainActivity extends Activity {
             return bytes("application/json",json.getBytes(StandardCharsets.UTF_8));
         }
         if ("/motion".equals(path)) {
-            Uri file=mediaAt(Integer.parseInt(u.getQueryParameter("index")));
+            Uri file=localMedia(u);
             boolean motion=MediaSupport.motion(getContentResolver(),file);
             return bytes("text/plain",new byte[]{(byte)(motion?49:48)});
         }
@@ -553,9 +501,8 @@ public final class MainActivity extends Activity {
         tilePermits.acquire();
         try {
             EncodedImage image=null;
-            String index=request.getQueryParameter("index");
-            if (index!=null && !"1".equals(request.getQueryParameter("video"))) {
-                Bitmap thumbnail=MediaSupport.thumbnail(this,mediaAt(Integer.parseInt(index)),TILE_SIDE);
+            if (request.getQueryParameter("index")!=null && !"1".equals(request.getQueryParameter("video"))) {
+                Bitmap thumbnail=MediaSupport.thumbnail(this,localMedia(request),TILE_SIDE);
                 if (thumbnail!=null) image=encode(thumbnail,83);
             }
             if (image==null) image=decode(request,TILE_SIDE,83);
@@ -564,10 +511,9 @@ public final class MainActivity extends Activity {
         } finally { tilePermits.release(); }
     }
     private EncodedImage decode(Uri request,int side,int quality) throws Exception {
-        String index=request.getQueryParameter("index");
         ImageDecoder.Source source;
-        if (index!=null) {
-            Uri uri=mediaAt(Integer.parseInt(index));
+        if (request.getQueryParameter("index")!=null) {
+            Uri uri=localMedia(request);
             if ("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(this,uri,side),84);
             String mime=getContentResolver().getType(uri);
             if (side>TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime))) {

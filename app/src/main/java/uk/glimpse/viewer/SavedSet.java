@@ -116,7 +116,10 @@ final class SavedSet {
         position=Math.max(0,Math.min(index,ordered.size()-1));
     }
 
-    /** Returns the remembered items so the caller can hand their access back to Android. */
+    /**
+     * Returns the remembered items so the caller can hand their access back to Android. The file is left as it was,
+     * so the caller must save afterwards.
+     */
     List<String> clear() {
         List<String> remembered=new ArrayList<>();
         for(Entry entry : ordered) if(entry.remembered) remembered.add(entry.uri);

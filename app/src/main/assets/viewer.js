@@ -117,7 +117,7 @@ function mediaControls(){
     autoplayCurrent(item);
   } else if(android && item.local!=null && !item.checked){
     item.checked=true;
-    fetch('/motion?index='+item.local).then(r=>r.text()).then(t=>{
+    fetch('/motion?index='+item.local+'&set='+(item.generation||0)).then(r=>r.text()).then(t=>{
       item.motion=t==='1';
       if(item.motion && items[position]===item && !grid)mediaControls();
     }).catch(()=>{});
@@ -134,6 +134,7 @@ function playCurrent() {
     stopNativeClip();
     activeClip=String(++clipCount);
     const request=new URLSearchParams(clip.src?{url:clip.src}:{index:clip.local});
+    if(!clip.src)request.set('set',String(clip.generation||0));
     request.set('mode',item.video?'video':'motion');
     request.set('clip',activeClip);
     location.href='/play?'+request;

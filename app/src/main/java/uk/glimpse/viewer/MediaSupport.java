@@ -22,16 +22,16 @@ final class MediaSupport {
     // Each shared item costs two provider round trips, so large shares are described in parallel.
     private static final int DESCRIBE_THREADS=8;
 
-    /** Returns name and MIME type per item, in order, with null for items that are not photos or videos. */
-    static List<String[]> describe(ContentResolver resolver,List<Uri> files)
+    /** Returns a description per item, in order, with null for items that are not photos or videos. */
+    static List<MediaLibrary.Description> describe(ContentResolver resolver,List<Uri> files)
             throws InterruptedException, ExecutionException {
         long started=System.nanoTime();
         ExecutorService pool=Executors.newFixedThreadPool(DESCRIBE_THREADS);
         try {
-            List<Future<String[]>> pending=new ArrayList<>(files.size());
+            List<Future<MediaLibrary.Description>> pending=new ArrayList<>(files.size());
             for(Uri file : files) pending.add(pool.submit(()->describe(resolver,file)));
-            List<String[]> descriptions=new ArrayList<>(files.size());
-            for(Future<String[]> entry : pending) descriptions.add(entry.get());
+            List<MediaLibrary.Description> descriptions=new ArrayList<>(files.size());
+            for(Future<MediaLibrary.Description> entry : pending) descriptions.add(entry.get());
             Log.i(TAG,"Described "+files.size()+" items in "+
                     TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started)+" ms");
             return descriptions;
@@ -40,7 +40,7 @@ final class MediaSupport {
         }
     }
 
-    static String[] describe(ContentResolver resolver,Uri uri) {
+    static MediaLibrary.Description describe(ContentResolver resolver,Uri uri) {
         String mime=null,name="";
         try {mime=resolver.getType(uri);} catch(RuntimeException ignored){}
         try(Cursor cursor=resolver.query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
@@ -49,7 +49,7 @@ final class MediaSupport {
         if(name==null || name.length()>512) name="";
         if(mime!=null && !mime.startsWith("video/") && !mime.startsWith("image/") &&
             !mime.equals("application/octet-stream")) return null;
-        return new String[]{name,mime==null?"":mime};
+        return new MediaLibrary.Description(name,mime==null?"":mime);
     }
 
     static boolean motion(ContentResolver resolver,Uri file) throws IOException {
