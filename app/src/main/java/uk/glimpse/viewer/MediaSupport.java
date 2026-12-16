@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.concurrent.*;
 
 final class MediaSupport {
-    private static final String TAG="Glimpse";
-    private static final int TILE_SIDE=360;
+    static final String TAG="Glimpse";
+    static final int TILE_SIDE=360;
     // Each shared item costs two provider round trips, so large shares are described in parallel.
     private static final int DESCRIBE_THREADS=8;
 
