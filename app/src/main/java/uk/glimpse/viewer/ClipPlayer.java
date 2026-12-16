@@ -3,6 +3,7 @@ package uk.glimpse.viewer;
 import android.app.Activity;
 import android.graphics.Color;
 import android.net.Uri;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -58,7 +59,10 @@ final class ClipPlayer {
             player.setMediaItem(MediaItem.fromUri(media));
             player.prepare();
             player.play();
-        } catch(Exception unplayable) { unavailable(); }
+        } catch(Exception unplayable) {
+            Log.w(MediaSupport.TAG,"Could not play clip: "+unplayable.getClass().getSimpleName());
+            unavailable();
+        }
     }
 
     void stop(String clip) {
@@ -94,7 +98,7 @@ final class ClipPlayer {
     }
 
     private Uri media(Uri request) throws Exception {
-        if(request.getQueryParameter("index")!=null) return MainActivity.localMedia(library,request);
+        if(request.getQueryParameter("index")!=null) return RequestParameters.localMedia(library,request);
         String address=request.getQueryParameter("url");
         PhotosHttp.check(address,true);
         return Uri.parse(address+"=dv");
@@ -134,9 +138,14 @@ final class ClipPlayer {
         return swipes;
     }
 
+    /** Deferred because removing the overlay inside its own touch dispatch is unsafe. */
     private void moveFromClip(int direction) {
-        close();
-        page.move(direction);
+        FrameLayout swiped=overlay;
+        host.post(()->{
+            if(overlay!=swiped) return;
+            close();
+            page.move(direction);
+        });
     }
 
     private void unavailable() {

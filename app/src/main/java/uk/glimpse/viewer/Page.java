@@ -39,6 +39,14 @@ final class Page {
         });
     }
 
+    /** Points at a replacement WebView, holding calls until its viewer loads. */
+    void attach(WebView replacement) {
+        onMainThread(()->{
+            web=replacement;
+            ready=false;
+        });
+    }
+
     void collectionChanged(boolean picked) {
         call("collectionChanged("+picked+")",null);
     }
@@ -79,6 +87,7 @@ final class Page {
         if(web!=null) web.evaluateJavascript(script,result);
     }
 
+    // Main-thread calls run inline to keep their order. A call posted from another thread can run after a later inline one.
     private void onMainThread(Runnable action) {
         if(Looper.myLooper()==Looper.getMainLooper()) action.run();
         else mainThread.post(action);

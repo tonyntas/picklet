@@ -3,6 +3,7 @@ package uk.glimpse.viewer;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.util.LruCache;
@@ -18,7 +19,7 @@ final class ImageService {
     private static final int PICTURE_SIDE=1920, DETAIL_SIDE=4096;
     private static final int TILE_QUALITY=83, POSTER_QUALITY=84, PICTURE_QUALITY=91, DETAIL_QUALITY=96;
     private static final int TILE_CACHE_BYTES=32*1024*1024;
-    private static final int ANIMATED_PICTURE_BYTES=16*1024*1024;
+    private static final int ANIMATED_PICTURE_BYTES=16*1024*1024, ANIMATED_PICTURE_SIDE=4096;
     private static final long DECODED_PIXELS=12000000L;
     private final Context context;
     private final MediaLibrary library;
@@ -66,7 +67,7 @@ final class ImageService {
         try {
             EncodedImage image=null;
             if(request.getQueryParameter("index")!=null && !"1".equals(request.getQueryParameter("video"))) {
-                Bitmap thumbnail=MediaSupport.thumbnail(context,MainActivity.localMedia(library,request),MediaSupport.TILE_SIDE);
+                Bitmap thumbnail=MediaSupport.thumbnail(context,RequestParameters.localMedia(library,request),MediaSupport.TILE_SIDE);
                 if(thumbnail!=null) image=encode(thumbnail,TILE_QUALITY);
             }
             if(image==null) image=decode(request,MediaSupport.TILE_SIDE,TILE_QUALITY);
@@ -78,11 +79,12 @@ final class ImageService {
     private EncodedImage decode(Uri request,int side,int quality) throws Exception {
         ImageDecoder.Source source;
         if(request.getQueryParameter("index")!=null) {
-            Uri file=MainActivity.localMedia(library,request);
+            Uri file=RequestParameters.localMedia(library,request);
             if("1".equals(request.getQueryParameter("video"))) return encode(MediaSupport.poster(context,file,side),POSTER_QUALITY);
             ContentResolver resolver=context.getContentResolver();
             String mime=resolver.getType(file);
-            if(side>MediaSupport.TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime))) {
+            if(side>MediaSupport.TILE_SIDE && ("image/gif".equals(mime) || "image/webp".equals(mime)) &&
+                    animationFits(resolver,file)) {
                 try(InputStream stream=resolver.openInputStream(file)) {
                     if(stream!=null) return new EncodedImage(mime,http.bounded(stream,ANIMATED_PICTURE_BYTES));
                 } catch(IOException unreadable) {}
@@ -104,6 +106,20 @@ final class ImageService {
             decoder.setTargetSize(Math.max(1,Math.round(width*ratio)),Math.max(1,Math.round(height*ratio)));
         });
         return encode(image,quality);
+    }
+
+    /** The page decodes animations at full size, so a huge one would exhaust the renderer's memory. */
+    private static boolean animationFits(ContentResolver resolver,Uri file) {
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        try(InputStream stream=resolver.openInputStream(file)) {
+            if(stream==null) return false;
+            BitmapFactory.decodeStream(stream,null,bounds);
+        } catch(IOException unreadable) {
+            return false;
+        }
+        return bounds.outWidth>0 && bounds.outHeight>0 &&
+                bounds.outWidth<=ANIMATED_PICTURE_SIDE && bounds.outHeight<=ANIMATED_PICTURE_SIDE;
     }
 
     private static EncodedImage encode(Bitmap image,int quality) {

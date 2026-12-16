@@ -13,6 +13,8 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import androidx.annotation.OptIn;
+import androidx.media3.common.util.UnstableApi;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -31,25 +33,27 @@ public final class MainActivity extends Activity {
             "media.js","reader.js","grid.js","panels.js","main.js")));
     private static final int PICK_REQUEST=1;
     private static final String SAVED_SET_FILE="saved-set";
-    private static final int NO_GENERATION=-1;
+    private static final String VIEWING_STATE="viewing";
     private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
     private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
     private final PhotosHttp http=new PhotosHttp();
     private final ExecutorService background=Executors.newSingleThreadExecutor();
     private MediaLibrary library;
     private ImageService images;
+    private FrameLayout frame;
     private WebView web;
     private Page page;
     private ClipPlayer clips;
     private int safeTop, safeRight, safeBottom, safeLeft;
+    // Main thread only. Remembered so a recreated or reloaded viewer returns the child to the set, not to home.
+    private boolean viewing;
     // Guarded by this activity's monitor: requests are served on WebView threads, shares arrive on the main thread.
     private String launchMessage;
 
-    /** A malformed request from the page, answered with 400 and not logged. */
-    static final class BadRequest extends Exception {}
-
     @Override protected void onCreate(Bundle state) {
+        viewing=state!=null && state.getBoolean(VIEWING_STATE);
         super.onCreate(null);
+        silenceMediaLogs();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
@@ -60,16 +64,41 @@ public final class MainActivity extends Activity {
         library=new MediaLibrary(new File(getFilesDir(),SAVED_SET_FILE),new PersistedGrants(),background);
         library.open();
         images=new ImageService(this,library,http);
-        receiveShare(getIntent());
+        // A recreated activity still holds its launch intent, and that share was already added the first time.
+        if(state==null) receiveShare(getIntent());
         setIntent(new Intent());
-        web=new WebView(this);
+        CookieManager.getInstance().setAcceptCookie(false);
+        web=createWebView();
         page=new Page(web);
-        web.setBackgroundColor(Color.rgb(246,247,239));
-        web.setLongClickable(false);
-        web.setOnLongClickListener(view->true);
-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-        WebSettings settings=web.getSettings();
+        frame=new FrameLayout(this);
+        frame.setBackgroundColor(Color.BLACK);
+        frame.addView(web);
+        clips=new ClipPlayer(this,frame,library,page);
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) frame.setOnApplyWindowInsetsListener((view,insets)->{
+            Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            safeTop=safe.top;safeRight=safe.right;safeBottom=safe.bottom;safeLeft=safe.left;
+            clips.setSafeArea(safeLeft,safeTop,safeRight,safeBottom);
+            publishSafeArea();
+            return insets;
+        });
+        setContentView(frame);
+        loadViewer(viewing);
+    }
+
+    @OptIn(markerClass=UnstableApi.class)
+    private static void silenceMediaLogs() {
+        // Media3 error logs can include media addresses.
+        androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF);
+    }
+
+    private WebView createWebView() {
+        WebView created=new WebView(this);
+        created.setBackgroundColor(Color.rgb(246,247,239));
+        created.setLongClickable(false);
+        created.setOnLongClickListener(view->true);
+        created.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        created.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        WebSettings settings=created.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false);
@@ -77,11 +106,19 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setSaveFormData(false);
         settings.setGeolocationEnabled(false);
-        CookieManager.getInstance().setAcceptCookie(false);
-        web.setWebViewClient(new WebViewClient(){
+        // Page console messages can include picture addresses, so they never reach the system log.
+        created.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onConsoleMessage(ConsoleMessage message) { return true; }
+        });
+        created.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url) {
+                if(view!=web) return;
                 page.ready();
                 publishSafeArea();
+            }
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                if(view==web) replaceWebView(detail.didCrash());
+                return true;
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request) {
                 String address=request.getUrl().toString();
@@ -98,7 +135,7 @@ public final class MainActivity extends Activity {
                     return serve(address);
                 } catch (PhotosHttp.Refused refused) {
                     return failure(403);
-                } catch (BadRequest malformed) {
+                } catch (RequestParameters.BadRequest malformed) {
                     return failure(400);
                 } catch (MediaLibrary.StaleReference stale) {
                     return failure(404);
@@ -108,25 +145,31 @@ public final class MainActivity extends Activity {
                 }
             }
         });
-        FrameLayout frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.BLACK);
-        frame.addView(web);
-        clips=new ClipPlayer(this,frame,library,page);
-        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) frame.setOnApplyWindowInsetsListener((view,insets)->{
-            Insets safe=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-            safeTop=safe.top;safeRight=safe.right;safeBottom=safe.bottom;safeLeft=safe.left;
-            clips.setSafeArea(safeLeft,safeTop,safeRight,safeBottom);
-            publishSafeArea();
-            return insets;
-        });
-        setContentView(frame);
-        loadViewer();
+        return created;
     }
 
-    private void loadViewer() {
+    /** Without this the app would be killed with its renderer, dropping the child on the parent's home screen. */
+    private void replaceWebView(boolean crashed) {
+        Log.w(MediaSupport.TAG,"Page renderer stopped, reloading (crashed: "+crashed+")");
+        page.detach();
+        clips.close();
+        discard(web);
+        web=createWebView();
+        frame.addView(web,0);
+        page.attach(web);
+        loadViewer(viewing);
+    }
+
+    private static void discard(WebView view) {
+        ((ViewGroup)view.getParent()).removeView(view);
+        view.destroy();
+    }
+
+    private void loadViewer(boolean resume) {
         Uri.Builder address=Uri.parse(ROOT+"index.html").buildUpon().appendQueryParameter("version",versionName());
         int shared=library.pendingShareCount();
         if(shared>0) address.appendQueryParameter("shared",String.valueOf(shared));
+        if(resume) address.appendQueryParameter("resume","1");
         page.loading();
         web.loadUrl(address.build().toString());
     }
@@ -306,14 +349,21 @@ public final class MainActivity extends Activity {
         http.close();
         page.detach();
         if(web!=null) {
-            ((ViewGroup)web.getParent()).removeView(web);
             web.stopLoading();
             web.clearHistory();
             web.clearCache(true);
-            web.destroy();
+            discard(web);
             web=null;
         }
         super.onDestroy();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(VIEWING_STATE,viewing);
+    }
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if(level>=TRIM_MEMORY_RUNNING_LOW) images.evictAll();
     }
     private void accept(Intent intent) throws Exception {
         String action=intent.getAction(), type=intent.getType();
@@ -362,20 +412,6 @@ public final class MainActivity extends Activity {
         }
     }
 
-    static int integerParameter(Uri request,String name) throws BadRequest {
-        String value=request.getQueryParameter(name);
-        if(value==null) throw new BadRequest();
-        try { return Integer.parseInt(value); }
-        catch(NumberFormatException malformed) { throw new BadRequest(); }
-    }
-
-    /** Positions are reused by the next set, so a request without its set generation is refused. */
-    static Uri localMedia(MediaLibrary library,Uri request) throws BadRequest, MediaLibrary.StaleReference {
-        int index=integerParameter(request,"index");
-        int generation=request.getQueryParameter("set")==null?NO_GENERATION:integerParameter(request,"set");
-        return Uri.parse(library.uriAt(index,generation));
-    }
-
     private WebResourceResponse pageAsset(String path) throws IOException {
         String asset=path.startsWith("/")?path.substring(1):"";
         if(!PAGE_ASSETS.contains(asset)) return failure(404);
@@ -395,8 +431,8 @@ public final class MainActivity extends Activity {
         return json(message!=null?message:collectionJson(shared.size()));
     }
 
-    private WebResourceResponse rememberPosition(Uri request) throws BadRequest {
-        library.rememberPosition(integerParameter(request,"index"));
+    private WebResourceResponse rememberPosition(Uri request) throws RequestParameters.BadRequest {
+        library.rememberPosition(RequestParameters.integerParameter(request,"index"));
         return empty();
     }
 
@@ -420,7 +456,10 @@ public final class MainActivity extends Activity {
 
     private WebResourceResponse systemBars(Uri request) {
         boolean visible=!"0".equals(request.getQueryParameter("visible"));
-        runOnUiThread(()->showSystemBars(visible));
+        runOnUiThread(()->{
+            viewing=!visible;
+            showSystemBars(visible);
+        });
         return empty();
     }
 
@@ -431,7 +470,7 @@ public final class MainActivity extends Activity {
     }
 
     private WebResourceResponse motion(Uri request) throws Exception {
-        boolean motion=MediaSupport.motion(getContentResolver(),localMedia(library,request));
+        boolean motion=MediaSupport.motion(getContentResolver(),RequestParameters.localMedia(library,request));
         return bytes("text/plain",new byte[]{(byte)(motion?'1':'0')});
     }
 
