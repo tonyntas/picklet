@@ -156,9 +156,10 @@ public final class MainActivity extends Activity {
 
     /** Without this the app would be killed with its renderer, dropping the child on the parent's home screen. */
     private void replaceWebView(boolean crashed) {
-        // A picture that crashes the renderer would crash it again on resume, so a replacement that crashes quickly goes
-        // home. Memory kills are common in the background and say nothing about the picture, so they always resume.
-        boolean replacementFailedQuickly=crashed && renderersReplaced>0 && (readySince==NOT_READY ||
+        // A picture that crashes the renderer, or exhausts its memory while on screen, would do so again on resume, so a
+        // replacement that fails quickly goes home. Memory kills in the background say nothing about the picture.
+        boolean failureCausedByPage=crashed || resumed;
+        boolean replacementFailedQuickly=failureCausedByPage && renderersReplaced>0 && (readySince==NOT_READY ||
                 SystemClock.elapsedRealtime()-readySince<STABLE_REPLACEMENT_MILLISECONDS);
         if(replacementFailedQuickly) viewing=false;
         renderersReplaced++;
