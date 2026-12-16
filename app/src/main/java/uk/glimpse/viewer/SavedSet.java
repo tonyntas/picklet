@@ -149,6 +149,15 @@ final class SavedSet {
         return lost.size();
     }
 
+    /** Lets a change be written to the file before it is applied, so a failed write leaves this set as it was. */
+    SavedSet copy() {
+        SavedSet copy=new SavedSet(file,status);
+        copy.entries.putAll(entries);
+        copy.ordered=ordered;
+        copy.position=position;
+        return copy;
+    }
+
     File file() {
         return file;
     }

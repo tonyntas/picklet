@@ -24,6 +24,7 @@ public final class SavedSetTest {
         removingABatchReturnsItsRememberedItemsAndClampsThePosition();
         reconcilingDropsItemsWithoutAccess();
         serialisedLinesMatchWhatWriteStores();
+        aCopyChangesIndependently();
         System.out.println("SavedSet PASS");
     }
 
@@ -192,6 +193,19 @@ public final class SavedSetTest {
         SavedSet.write(file,lines);
         check(SavedSet.load(file).get(0).name.equals("one.jpg"),"written lines load back");
         check(Files.readAllLines(file.toPath(),StandardCharsets.UTF_8).equals(lines),"file holds exactly the serialised lines");
+    }
+
+    private static void aCopyChangesIndependently() throws IOException {
+        SavedSet set=SavedSet.load(temporaryFile());
+        set.add("content://a/1","one.jpg","image/jpeg",true);
+        set.add("content://a/2","two.jpg","image/jpeg",true);
+        set.position(1);
+        SavedSet copy=set.copy();
+        check(copy.serialise().equals(set.serialise()),"a copy serialises like the original");
+        copy.clear();
+        check(copy.size()==0 && set.size()==2 && set.position()==1,"clearing the copy leaves the original");
+        set.remove(List.of("content://a/2"));
+        check(set.copy().size()==1 && copy.size()==0,"changing the original leaves the copy");
     }
 
     private static File temporaryFile() throws IOException {

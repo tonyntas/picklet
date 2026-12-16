@@ -32,6 +32,12 @@ public final class MediaLibraryTest {
         sharedItemsAreVisitOnlyAndCanBeDiscarded();
         positionSavesAreCoalesced();
         flushWritesImmediately();
+        aFailedClearChangesNothing();
+        aFailedDiscardChangesNothing();
+        discardingKeepsEveryGrantWhileAnUnreadableCopyExists();
+        discardingNeverReleasesAGrantHeldBeforeThePick();
+        aClearDuringAPickDropsThePick();
+        aFailedSetAsideStopsSaving();
         System.out.println("MediaLibrary PASS");
     }
 
@@ -215,6 +221,108 @@ public final class MediaLibraryTest {
         check(SavedSet.load(file).position()==1,"flushing saves the position without waiting for the writer");
     }
 
+    private static void aFailedClearChangesNothing() throws IOException {
+        File file=savedSetFile();
+        FakeGrants grants=new FakeGrants();
+        MediaLibrary library=opened(file,grants,new QueuedExecutor());
+        library.addPicked(Arrays.asList(A,B),Arrays.asList(PHOTO,PHOTO),10);
+        int generation=library.snapshot().generation;
+        blockWrites(file);
+        expectFailure(library::clear,"a clear that cannot be saved reports the failure");
+        MediaLibrary.Snapshot snapshot=library.snapshot();
+        check(uris(snapshot.entries).equals(Arrays.asList(A,B)),"the set is unchanged in memory");
+        check(snapshot.generation==generation,"the generation is unchanged");
+        check(grants.released.isEmpty(),"no grant is released");
+        unblockWrites(file);
+        library.flush();
+        check(SavedSet.load(file).size()==2,"a later save still writes the set");
+    }
+
+    private static void aFailedDiscardChangesNothing() throws IOException {
+        File file=savedSetFile();
+        FakeGrants grants=new FakeGrants();
+        MediaLibrary library=opened(file,grants,new QueuedExecutor());
+        library.addPicked(Arrays.asList(A),Arrays.asList(PHOTO),10);
+        library.addPicked(Arrays.asList(B),Arrays.asList(PHOTO),10);
+        int generation=library.snapshot().generation;
+        blockWrites(file);
+        expectFailure(library::discardLastBatch,"a discard that cannot be saved reports the failure");
+        MediaLibrary.Snapshot snapshot=library.snapshot();
+        check(uris(snapshot.entries).equals(Arrays.asList(A,B)),"the set is unchanged in memory");
+        check(snapshot.generation==generation,"the generation is unchanged");
+        check(grants.released.isEmpty(),"no grant is released");
+        unblockWrites(file);
+        library.discardLastBatch();
+        check(uris(library.snapshot().entries).equals(Arrays.asList(A)),"the batch can still be discarded");
+        check(grants.released.equals(Arrays.asList(B)),"the batch's grant is released once the discard is saved");
+    }
+
+    private static void discardingKeepsEveryGrantWhileAnUnreadableCopyExists() throws IOException {
+        String x="content://x/1", y="content://y/1";
+        File file=savedSetFile();
+        Files.write(unreadableCopy(file).toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        writeSet(file);
+        FakeGrants grants=new FakeGrants(x);
+        MediaLibrary library=opened(file,grants,new QueuedExecutor());
+        library.addPicked(Arrays.asList(x,y),Arrays.asList(PHOTO,PHOTO),10);
+        library.discardLastBatch();
+        check(library.snapshot().entries.isEmpty(),"the batch is discarded");
+        check(grants.released.isEmpty(),"no grant is released while the unreadable copy may need it");
+    }
+
+    private static void discardingNeverReleasesAGrantHeldBeforeThePick() throws IOException {
+        String x="content://x/1", y="content://y/1";
+        FakeGrants grants=new FakeGrants();
+        MediaLibrary library=opened(savedSetFile(),grants,new QueuedExecutor());
+        grants.persisted.add(x);
+        library.addPicked(Arrays.asList(x,y),Arrays.asList(PHOTO,PHOTO),10);
+        library.discardLastBatch();
+        check(grants.released.equals(Arrays.asList(y)),"only the grant the pick took is released");
+    }
+
+    private static void aClearDuringAPickDropsThePick() throws IOException {
+        File file=savedSetFile();
+        FakeGrants grants=new FakeGrants();
+        MediaLibrary library=opened(file,grants,new QueuedExecutor());
+        grants.interruptAfterTaking(B,library::clear);
+        int remembered=library.addPicked(Arrays.asList(A,B,C),Arrays.asList(PHOTO,PHOTO,PHOTO),10);
+        check(remembered==0,"a pick overtaken by a clear remembers nothing");
+        check(library.snapshot().entries.isEmpty(),"the cleared set stays empty");
+        check(grants.released.containsAll(Arrays.asList(A,B,C)) && grants.persisted.isEmpty(),"the pick's grants are released");
+        check(SavedSet.load(file).size()==0,"the saved set stays empty");
+    }
+
+    private static void aFailedSetAsideStopsSaving() throws IOException {
+        File file=savedSetFile();
+        Files.write(file.toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        File blocker=unreadableCopy(file);
+        check(blocker.mkdir(),"the test can put a directory where the copy goes");
+        File inside=new File(blocker,"inside");
+        check(inside.createNewFile(),"the test can fill the directory");
+        inside.deleteOnExit();
+        FakeGrants grants=new FakeGrants(A);
+        MediaLibrary library=opened(file,grants,new QueuedExecutor());
+        library.addPicked(Arrays.asList(B),Arrays.asList(PHOTO),10);
+        library.rememberPosition(0);
+        library.flush();
+        check(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8).equals("glimpse-set 9\n"),
+                "the unreadable file is never overwritten");
+        check(grants.released.isEmpty(),"no grant is released");
+    }
+
+    /** A directory where the temporary file goes makes every write fail. */
+    private static void blockWrites(File file) {
+        check(temporaryFile(file).mkdir(),"the test can block writes");
+    }
+
+    private static void unblockWrites(File file) {
+        check(temporaryFile(file).delete(),"the test can unblock writes");
+    }
+
+    private static File temporaryFile(File file) {
+        return new File(file.getParentFile(),file.getName()+".tmp");
+    }
+
     private static MediaLibrary opened(File file,FakeGrants grants,Executor writer) {
         MediaLibrary library=new MediaLibrary(file,grants,writer);
         library.open();
@@ -239,6 +347,7 @@ public final class MediaLibraryTest {
         File file=new File(directory,"saved-set");
         file.deleteOnExit();
         unreadableCopy(file).deleteOnExit();
+        temporaryFile(file).deleteOnExit();
         return file;
     }
 
@@ -259,6 +368,15 @@ public final class MediaLibraryTest {
         throw new AssertionError(description);
     }
 
+    private static void expectFailure(Runnable action,String description) {
+        try {
+            action.run();
+        } catch(UncheckedIOException expected) {
+            return;
+        }
+        throw new AssertionError(description);
+    }
+
     private static void check(boolean condition,String description) {
         if(!condition) throw new AssertionError(description);
     }
@@ -266,9 +384,16 @@ public final class MediaLibraryTest {
     private static final class FakeGrants implements MediaLibrary.Grants {
         final Set<String> persisted=new LinkedHashSet<>();
         final List<String> released=new ArrayList<>();
+        private String interruptingUri;
+        private Runnable interruption;
 
         FakeGrants(String... uris) {
             persisted.addAll(Arrays.asList(uris));
+        }
+
+        void interruptAfterTaking(String uri,Runnable action) {
+            interruptingUri=uri;
+            interruption=action;
         }
 
         @Override public Set<String> persisted() {
@@ -278,6 +403,7 @@ public final class MediaLibraryTest {
         @Override public boolean take(String uri) {
             if(uri.startsWith("content://refused/")) return false;
             persisted.add(uri);
+            if(uri.equals(interruptingUri)) interruption.run();
             return true;
         }
 
