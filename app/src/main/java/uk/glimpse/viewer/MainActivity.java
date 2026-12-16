@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private static final int PICK_REQUEST=1;
     private static final String SAVED_SET_FILE="saved-set";
     private static final String VIEWING_STATE="viewing";
+    private static final long STABLE_REPLACEMENT_MILLISECONDS=10000, NOT_READY=-1;
     private static final int PHOTO_PICKER_GRANT_LIMIT=5000;
     private static final int DOCUMENT_GRANT_LIMIT_BEFORE_ANDROID_11=128, DOCUMENT_GRANT_LIMIT=512;
     private final PhotosHttp http=new PhotosHttp();
@@ -47,6 +48,10 @@ public final class MainActivity extends Activity {
     private int safeTop, safeRight, safeBottom, safeLeft;
     // Main thread only. Remembered so a recreated or reloaded viewer returns the child to the set, not to home.
     private boolean viewing;
+    // Main thread only.
+    private boolean resumed;
+    private int renderersReplaced;
+    private long readySince=NOT_READY;
     // Guarded by this activity's monitor: requests are served on WebView threads, shares arrive on the main thread.
     private String launchMessage;
 
@@ -113,6 +118,7 @@ public final class MainActivity extends Activity {
         created.setWebViewClient(new WebViewClient(){
             @Override public void onPageFinished(WebView view,String url) {
                 if(view!=web) return;
+                readySince=SystemClock.elapsedRealtime();
                 page.ready();
                 publishSafeArea();
             }
@@ -150,12 +156,19 @@ public final class MainActivity extends Activity {
 
     /** Without this the app would be killed with its renderer, dropping the child on the parent's home screen. */
     private void replaceWebView(boolean crashed) {
-        Log.w(MediaSupport.TAG,"Page renderer stopped, reloading (crashed: "+crashed+")");
+        // A picture that kills the renderer would kill it again on resume, so a replacement that fails quickly goes home.
+        boolean replacementFailedQuickly=renderersReplaced>0 && (readySince==NOT_READY ||
+                SystemClock.elapsedRealtime()-readySince<STABLE_REPLACEMENT_MILLISECONDS);
+        if(replacementFailedQuickly) viewing=false;
+        renderersReplaced++;
+        Log.w(MediaSupport.TAG,"Page renderer stopped, reloading (crashed: "+crashed+", replacements: "+renderersReplaced+
+                ", resuming: "+viewing+")");
         page.detach();
         clips.close();
         discard(web);
         web=createWebView();
         frame.addView(web,0);
+        if(!resumed) web.onPause();
         page.attach(web);
         loadViewer(viewing);
     }
@@ -170,6 +183,7 @@ public final class MainActivity extends Activity {
         int shared=library.pendingShareCount();
         if(shared>0) address.appendQueryParameter("shared",String.valueOf(shared));
         if(resume) address.appendQueryParameter("resume","1");
+        readySince=NOT_READY;
         page.loading();
         web.loadUrl(address.build().toString());
     }
@@ -322,9 +336,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        resumed=true;
         if(web!=null) web.onResume();
     }
     @Override protected void onPause() {
+        resumed=false;
         if(web!=null) web.onPause();
         clips.close();
         library.flush();
