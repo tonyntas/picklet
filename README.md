@@ -20,7 +20,7 @@ Picklet works fully offline. It has no internet permission and never goes online
 3. Check the preview and the count. For a child, review the complete set before handing over the phone.
 4. Pin Picklet with Android before handing over the phone. Swiping, zooming and the grid stay within the set. There are no delete, edit or share controls. Back returns from the grid or restores the controls. When finished, unpin first and hold the padlock for two seconds. A hold gesture is not authentication.
 
-The privacy policy is in the app (from the guide and from Settings) and in [docs/play/privacy-policy.html](docs/play/privacy-policy.html).
+The privacy policy is in the app (from the guide and from Settings) and on the website in [site/privacy-policy.html](site/privacy-policy.html), published with GitHub Pages ([docs/play/github-pages.md](docs/play/github-pages.md)).
 
 ## Try the browser preview
 

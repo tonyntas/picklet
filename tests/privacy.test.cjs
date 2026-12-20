@@ -3,7 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const read=relativePath=>fs.readFileSync(path.join(__dirname,'..',relativePath),'utf8');
-const hostedPolicy=()=>read('docs/play/privacy-policy.html');
+const hostedPolicy=()=>read('site/privacy-policy.html');
 
 function between(html,pattern,description) {
   const match=html.match(pattern);
@@ -23,7 +23,7 @@ test('in-app privacy text matches the hostable policy',()=>{
   const panel=inAppPolicy();
   const withoutDone=panel.replace(/<button[^>]*id="privacyDone"[^>]*>[\s\S]*?<\/button>/,'');
   assert.notEqual(withoutDone,panel,'The privacy panel needs its Done button');
-  const hosted=between(hostedPolicy(),/<main>([\s\S]*?)<\/main>/,'the main element in docs/play/privacy-policy.html');
+  const hosted=between(hostedPolicy(),/<main[^>]*>([\s\S]*?)<\/main>/,'the main element in site/privacy-policy.html');
   assert.equal(visibleText(withoutDone),visibleText(hosted));
 });
 
