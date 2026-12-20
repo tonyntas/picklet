@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.concurrent.*;
 
 final class MediaSupport {
-    static final String TAG="Glimpse";
+    static final String TAG="Picklet";
     static final int TILE_SIDE=360;
     // Each shared item costs two provider round trips, so large shares are described in parallel.
     private static final int DESCRIBE_THREADS=8;

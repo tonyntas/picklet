@@ -1,17 +1,17 @@
 plugins { id 'com.android.application' }
 
-def uploadSigningProperties = ['GLIMPSE_UPLOAD_STORE_FILE', 'GLIMPSE_UPLOAD_STORE_PASSWORD',
-                               'GLIMPSE_UPLOAD_KEY_ALIAS', 'GLIMPSE_UPLOAD_KEY_PASSWORD']
+def uploadSigningProperties = ['PICKLET_UPLOAD_STORE_FILE', 'PICKLET_UPLOAD_STORE_PASSWORD',
+                               'PICKLET_UPLOAD_KEY_ALIAS', 'PICKLET_UPLOAD_KEY_PASSWORD']
 def uploadSigningAvailable = uploadSigningProperties.every { project.hasProperty(it) }
 
 android {
-    namespace 'uk.glimpse.viewer'
+    namespace 'uk.picklet.viewer'
     compileSdk 36
     defaultConfig {
-        applicationId 'uk.glimpse.viewer'
+        applicationId 'uk.picklet.viewer'
         minSdk 28
         targetSdk 36
-        versionCode 11
+        versionCode 12
         versionName '1.0'
     }
     compileOptions {
@@ -22,10 +22,10 @@ android {
     signingConfigs {
         if (uploadSigningAvailable) {
             upload {
-                storeFile file(project.property('GLIMPSE_UPLOAD_STORE_FILE'))
-                storePassword project.property('GLIMPSE_UPLOAD_STORE_PASSWORD')
-                keyAlias project.property('GLIMPSE_UPLOAD_KEY_ALIAS')
-                keyPassword project.property('GLIMPSE_UPLOAD_KEY_PASSWORD')
+                storeFile file(project.property('PICKLET_UPLOAD_STORE_FILE'))
+                storePassword project.property('PICKLET_UPLOAD_STORE_PASSWORD')
+                keyAlias project.property('PICKLET_UPLOAD_KEY_ALIAS')
+                keyPassword project.property('PICKLET_UPLOAD_KEY_PASSWORD')
             }
         }
     }

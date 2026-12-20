@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import android.net.Uri;
 

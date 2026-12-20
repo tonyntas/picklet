@@ -2,8 +2,8 @@
 # Compiles the Android-free classes with their tests and runs each test class.
 set -eu
 cd "$(dirname "$0")/.."
-sources=app/src/main/java/uk/glimpse/viewer
+sources=app/src/main/java/uk/picklet/viewer
 javac -d build/classes "$sources/SavedSet.java" "$sources/MediaLibrary.java" tests/*Test.java
 for test in SavedSetTest MediaLibraryTest; do
-  java -cp build/classes "uk.glimpse.viewer.$test"
+  java -cp build/classes "uk.picklet.viewer.$test"
 done

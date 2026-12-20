@@ -15,4 +15,4 @@ if(process.argv[2]==='--test'){
   const injected='const sampleVideo="'+fs.readFileSync(path.join(__dirname,'sample.webm')).toString('base64')+'";\n'+test('browser.js');
   html=html.replace('</body>',()=>'<script>\n'+injected+'\n</script></body>');
 }
-fs.writeFileSync(process.argv[2]==='--test'?'Browser-tests.html':'Glimpse-Preview.html',html);
+fs.writeFileSync(process.argv[2]==='--test'?'Browser-tests.html':'Picklet-Preview.html',html);

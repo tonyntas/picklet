@@ -7,5 +7,5 @@ plugins {
 dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
-rootProject.name = "Glimpse"
+rootProject.name = "Picklet"
 include ':app'

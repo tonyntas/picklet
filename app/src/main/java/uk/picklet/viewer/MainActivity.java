@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import android.app.*;
 import android.content.*;
@@ -372,7 +372,7 @@ public final class MainActivity extends Activity {
     private void requestExit(){
         if (isFinishing()) return;
         if (getSystemService(ActivityManager.class).getLockTaskModeState()!=ActivityManager.LOCK_TASK_MODE_NONE) {
-            Toast.makeText(this,"Unpin Glimpse before ending the session.",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,"Unpin Picklet before ending the session.",Toast.LENGTH_SHORT).show();
             return;
         }
         finishAndRemoveTask();

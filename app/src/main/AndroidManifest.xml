@@ -2,9 +2,9 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Removed outright so that no library can bring internet access back unnoticed. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
-    <!-- Media3 asks for this, but Glimpse only plays local clips and never goes online. -->
+    <!-- Media3 asks for this, but Picklet only plays local clips and never goes online. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
-    <application android:label="Glimpse" android:icon="@drawable/glimpse" android:allowBackup="false"
+    <application android:label="Picklet" android:icon="@drawable/glimpse" android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true" tools:targetApi="tiramisu"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">

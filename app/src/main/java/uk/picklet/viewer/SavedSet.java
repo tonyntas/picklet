@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +24,7 @@ final class SavedSet {
 
     enum Status { MISSING, LOADED, UNREADABLE }
 
-    private static final String HEADER="glimpse-set 1";
+    private static final String HEADER="picklet-set 1";
     private static final String POSITION="position ";
     private static final String SEPARATOR="\t";
     private static final char REPLACEMENT_CHARACTER='\uFFFD';

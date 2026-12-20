@@ -1,4 +1,4 @@
-Glimpse
+Picklet
 This project is independent of Google.
 
 Third-party components

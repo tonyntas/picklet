@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import android.os.Handler;
 import android.os.Looper;
@@ -13,7 +13,7 @@ import java.util.Queue;
  * until then.
  */
 final class Page {
-    private static final String BRIDGE="window.GlimpseBridge&&GlimpseBridge.";
+    private static final String BRIDGE="window.PickletBridge&&PickletBridge.";
     private final Handler mainThread=new Handler(Looper.getMainLooper());
     // Touched on the main thread only, so held calls replay in the order they were made.
     private final Queue<Runnable> held=new ArrayDeque<>();

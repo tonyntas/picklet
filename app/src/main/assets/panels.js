@@ -162,7 +162,7 @@ function fail(error) {
   clear();
   const message = {
     EMPTY:'No supported media were found in this selection.',
-    FORMAT:'This share could not be read. Try choosing the photos and videos in Glimpse instead.'
+    FORMAT:'This share could not be read. Try choosing the photos and videos in Picklet instead.'
   }[error.message] || 'Could not open this selection. Please try again.';
   if(locked) {
     reading=true;show('reader');$('bottom').hidden=true;$('toggle').hidden=true;$('index').textContent='Viewing paused';

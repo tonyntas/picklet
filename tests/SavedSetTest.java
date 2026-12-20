@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -90,7 +90,7 @@ public final class SavedSetTest {
 
     private static void anUnknownHeaderIsUnreadable() throws IOException {
         File future=temporaryFile();
-        Files.write(future.toPath(),"glimpse-set 9\nposition 0\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(future.toPath(),"picklet-set 9\nposition 0\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
         SavedSet set=SavedSet.load(future);
         check(set.status()==SavedSet.Status.UNREADABLE,"an unknown version is unreadable");
         check(set.size()==0,"an unreadable file gives an empty set");
@@ -102,7 +102,7 @@ public final class SavedSetTest {
     private static void invalidTextIsUnreadable() throws IOException {
         File file=temporaryFile();
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        bytes.write("glimpse-set 1\nposition 0\n".getBytes(StandardCharsets.UTF_8));
+        bytes.write("picklet-set 1\nposition 0\n".getBytes(StandardCharsets.UTF_8));
         bytes.write(new byte[]{(byte)0xC3,(byte)0x28});
         Files.write(file.toPath(),bytes.toByteArray());
         check(SavedSet.load(file).status()==SavedSet.Status.UNREADABLE,"invalid UTF-8 is unreadable");
@@ -110,7 +110,7 @@ public final class SavedSetTest {
 
     private static void aBadPositionOrEntryLineIsSkipped() throws IOException {
         File file=temporaryFile();
-        Files.write(file.toPath(),"glimpse-set 1\nposition x\nnot an entry\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(file.toPath(),"picklet-set 1\nposition x\nnot an entry\nimage/jpeg\ta.jpg\tcontent://a/1\n".getBytes(StandardCharsets.UTF_8));
         SavedSet set=SavedSet.load(file);
         check(set.status()==SavedSet.Status.LOADED,"a damaged line does not make the file unreadable");
         check(set.size()==1,"only the valid entry is kept");
@@ -149,7 +149,7 @@ public final class SavedSetTest {
         File file=temporaryFile();
         // Built as lines because adding one at a time copies the ordered list on every add.
         List<String> lines=new ArrayList<>();
-        lines.add("glimpse-set 1");
+        lines.add("picklet-set 1");
         lines.add("position 0");
         for(int index=0;index<100_000;index++) lines.add("image/jpeg\t\tcontent://a/"+index);
         SavedSet.write(file,lines);

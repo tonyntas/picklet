@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -12,11 +12,11 @@ public final class MediaLibraryTest {
     private static final String A="content://a/1", B="content://a/2", C="content://a/3";
     private static final String OTHER="content://other/1", REFUSED="content://refused/1";
     private static final MediaLibrary.Description PHOTO=new MediaLibrary.Description("photo.jpg","image/jpeg");
-    private static final Logger GLIMPSE_LOGGER=Logger.getLogger("Glimpse");
+    private static final Logger PICKLET_LOGGER=Logger.getLogger("Picklet");
 
     public static void main(String[] arguments) throws Exception {
         // On a device these lines reach logcat; here they would only bury the result.
-        GLIMPSE_LOGGER.setLevel(Level.OFF);
+        PICKLET_LOGGER.setLevel(Level.OFF);
         anUnreadableSetKeepsEveryGrant();
         orphanGrantsAreKeptWhileAnUnreadableCopyExists();
         orphanGrantsAreReleasedOtherwise();
@@ -43,7 +43,7 @@ public final class MediaLibraryTest {
 
     private static void anUnreadableSetKeepsEveryGrant() throws IOException {
         File file=savedSetFile();
-        Files.write(file.toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(file.toPath(),"picklet-set 9\n".getBytes(StandardCharsets.UTF_8));
         FakeGrants grants=new FakeGrants(A,B);
         MediaLibrary library=opened(file,grants,new QueuedExecutor());
         check(grants.released.isEmpty(),"no grant is released while the set cannot be read");
@@ -54,7 +54,7 @@ public final class MediaLibraryTest {
 
     private static void orphanGrantsAreKeptWhileAnUnreadableCopyExists() throws IOException {
         File file=savedSetFile();
-        Files.write(unreadableCopy(file).toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(unreadableCopy(file).toPath(),"picklet-set 9\n".getBytes(StandardCharsets.UTF_8));
         writeSet(file);
         FakeGrants grants=new FakeGrants(A);
         opened(file,grants,new QueuedExecutor());
@@ -105,7 +105,7 @@ public final class MediaLibraryTest {
 
     private static void clearingReleasesEveryPersistedGrantAndDeletesTheUnreadableCopy() throws IOException {
         File file=savedSetFile();
-        Files.write(unreadableCopy(file).toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(unreadableCopy(file).toPath(),"picklet-set 9\n".getBytes(StandardCharsets.UTF_8));
         writeSet(file,A);
         FakeGrants grants=new FakeGrants(A,OTHER);
         MediaLibrary library=opened(file,grants,new QueuedExecutor());
@@ -260,7 +260,7 @@ public final class MediaLibraryTest {
     private static void discardingKeepsEveryGrantWhileAnUnreadableCopyExists() throws IOException {
         String x="content://x/1", y="content://y/1";
         File file=savedSetFile();
-        Files.write(unreadableCopy(file).toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(unreadableCopy(file).toPath(),"picklet-set 9\n".getBytes(StandardCharsets.UTF_8));
         writeSet(file);
         FakeGrants grants=new FakeGrants(x);
         MediaLibrary library=opened(file,grants,new QueuedExecutor());
@@ -294,7 +294,7 @@ public final class MediaLibraryTest {
 
     private static void aFailedSetAsideStopsSaving() throws IOException {
         File file=savedSetFile();
-        Files.write(file.toPath(),"glimpse-set 9\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(file.toPath(),"picklet-set 9\n".getBytes(StandardCharsets.UTF_8));
         File blocker=unreadableCopy(file);
         check(blocker.mkdir(),"the test can put a directory where the copy goes");
         File inside=new File(blocker,"inside");
@@ -305,7 +305,7 @@ public final class MediaLibraryTest {
         library.addPicked(Arrays.asList(B),Arrays.asList(PHOTO),10);
         library.rememberPosition(0);
         library.flush();
-        check(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8).equals("glimpse-set 9\n"),
+        check(new String(Files.readAllBytes(file.toPath()),StandardCharsets.UTF_8).equals("picklet-set 9\n"),
                 "the unreadable file is never overwritten");
         check(grants.released.isEmpty(),"no grant is released");
     }
@@ -342,7 +342,7 @@ public final class MediaLibraryTest {
     }
 
     private static File savedSetFile() throws IOException {
-        File directory=Files.createTempDirectory("glimpse-library").toFile();
+        File directory=Files.createTempDirectory("picklet-library").toFile();
         directory.deleteOnExit();
         File file=new File(directory,"saved-set");
         file.deleteOnExit();

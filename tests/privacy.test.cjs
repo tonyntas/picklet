@@ -47,8 +47,8 @@ test('policy claims match the manifest',()=>{
       assert.match(element,/tools:node="remove"/,'The manifest must not ask for '+name+': '+reason);
   };
   assertOnlyRemoved('android.permission.INTERNET',
-    'the policy says Glimpse never goes online, and removing it stops a library from adding it back');
-  assertOnlyRemoved('android.permission.ACCESS_NETWORK_STATE','Media3 adds it, but Glimpse never goes online');
+    'the policy says Picklet never goes online, and removing it stops a library from adding it back');
+  assertOnlyRemoved('android.permission.ACCESS_NETWORK_STATE','Media3 adds it, but Picklet never goes online');
   assert.match(manifest,/<meta-data[^>]*android:name="android\.webkit\.WebView\.MetricsOptOut"[^>]*android:value="true"[^>]*>/,
     'The policy says WebView usage statistics are off, so MetricsOptOut must be true');
 });

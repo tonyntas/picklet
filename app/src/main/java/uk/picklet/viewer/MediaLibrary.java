@@ -1,4 +1,4 @@
-package uk.glimpse.viewer;
+package uk.picklet.viewer;
 
 import java.io.*;
 import java.nio.file.*;
@@ -52,7 +52,7 @@ final class MediaLibrary {
         }
     }
 
-    private static final Logger LOGGER=Logger.getLogger("Glimpse");
+    private static final Logger LOGGER=Logger.getLogger("Picklet");
     private static final String UNREADABLE_SUFFIX=".unreadable";
 
     private final File file, unreadableCopy;

@@ -1,8 +1,8 @@
-# Glimpse
+# Picklet
 
-A small, read-only Android photo viewer for handing a phone to a child. Choose photos and videos and Glimpse remembers the set and the last picture viewed, so the next visit can continue without choosing again. Items can also be shared in from Google Photos or another app for a single visit.
+A small, read-only Android photo viewer for handing a phone to a child. Choose photos and videos and Picklet remembers the set and the last picture viewed, so the next visit can continue without choosing again. Items can also be shared in from Google Photos or another app for a single visit.
 
-Glimpse works fully offline. It has no internet permission and never goes online, and it has no backend, analytics, advertising, accounts or gallery-wide storage permission. It never copies photos or videos: it keeps only references to the items you choose. Android app pinning is separate and optional.
+Picklet works fully offline. It has no internet permission and never goes online, and it has no backend, analytics, advertising, accounts or gallery-wide storage permission. It never copies photos or videos: it keeps only references to the items you choose. Android app pinning is separate and optional.
 
 ## Media support
 
@@ -15,16 +15,16 @@ Glimpse works fully offline. It has no internet permission and never goes online
 
 ## Use on Android
 
-1. **Choose photos and videos** opens Android's picker. Pick a batch, then use **Add more** on the review screen for further batches. Glimpse asks Android to keep access to each picked item and stores only a short list of references and the last position in its private storage. Next time, **Continue viewing** reopens the set at the same picture. **Start a new set** clears the list and hands the access back to Android. Android keeps at most 5,000 remembered items per app (512 on phones without the photo picker, 128 before Android 11). Items beyond that stay for this visit only. Items stored only in Google's cloud need a connection for Android to fetch them and show **Not available offline** without one.
-2. **Share from Google Photos.** Open an album or a person, select the pictures and use Share → Glimpse. Android allows up to about 285 items in one share. Shared items join the current set for this visit only, because Android does not let an app keep access to shared items after it closes. The review screen says how many will need sharing again.
+1. **Choose photos and videos** opens Android's picker. Pick a batch, then use **Add more** on the review screen for further batches. Picklet asks Android to keep access to each picked item and stores only a short list of references and the last position in its private storage. Next time, **Continue viewing** reopens the set at the same picture. **Start a new set** clears the list and hands the access back to Android. Android keeps at most 5,000 remembered items per app (512 on phones without the photo picker, 128 before Android 11). Items beyond that stay for this visit only. Items stored only in Google's cloud need a connection for Android to fetch them and show **Not available offline** without one.
+2. **Share from Google Photos.** Open an album or a person, select the pictures and use Share → Picklet. Android allows up to about 285 items in one share. Shared items join the current set for this visit only, because Android does not let an app keep access to shared items after it closes. The review screen says how many will need sharing again.
 3. Check the preview and the count. For a child, review the complete set before handing over the phone.
-4. Pin Glimpse with Android before handing over the phone. Swiping, zooming and the grid stay within the set. There are no delete, edit or share controls. Back returns from the grid or restores the controls. When finished, unpin first and hold the padlock for two seconds. A hold gesture is not authentication.
+4. Pin Picklet with Android before handing over the phone. Swiping, zooming and the grid stay within the set. There are no delete, edit or share controls. Back returns from the grid or restores the controls. When finished, unpin first and hold the padlock for two seconds. A hold gesture is not authentication.
 
 The privacy policy is in the app (from the guide and from Settings) and in [docs/play/privacy-policy.html](docs/play/privacy-policy.html).
 
 ## Try the browser preview
 
-Run `node tests/preview.cjs` and open the generated Glimpse-Preview.html in a browser. Choose pictures from your computer. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the yellow grid to jump to any picture. Hold the padlock for two seconds to leave. The preview has no Android share sheet, pinning, settings or auto-play.
+Run `node tests/preview.cjs` and open the generated Picklet-Preview.html in a browser. Choose pictures from your computer. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the yellow grid to jump to any picture. Hold the padlock for two seconds to leave. The preview has no Android share sheet, pinning, settings or auto-play.
 
 ## Build the Android app
 
@@ -48,7 +48,7 @@ tests/run-browser.sh
 ./gradlew lintDebug -q
 ```
 
-`tests/run-browser.sh` regenerates Browser-tests.html and runs it in headless Chrome. It prints `GLIMPSE PASS <n>` or `GLIMPSE FAIL <reason>`. Set `CHROME` if Chrome is not at the default macOS path.
+`tests/run-browser.sh` regenerates Browser-tests.html and runs it in headless Chrome. It prints `PICKLET PASS <n>` or `PICKLET FAIL <reason>`. Set `CHROME` if Chrome is not at the default macOS path.
 
 ## Publishing on Google Play
 

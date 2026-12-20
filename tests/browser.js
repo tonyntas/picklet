@@ -57,15 +57,15 @@ async function run() {
     results.push('PASS  '+title);
   }
   const bridgeNames=['collectionChanged','clipClosed','setSafeArea','move','showTip','canAcceptShare','handleBack'];
-  check(typeof GlimpseBridge==='object' && Object.isFrozen(GlimpseBridge) &&
-    bridgeNames.every(name=>typeof GlimpseBridge[name]==='function'),'Native bridge is complete and frozen');
+  check(typeof PickletBridge==='object' && Object.isFrozen(PickletBridge) &&
+    bridgeNames.every(name=>typeof PickletBridge[name]==='function'),'Native bridge is complete and frozen');
   check($('album')===null && $('url')===null && $('refresh')===null && typeof Album==='undefined',
     'No album link controls remain');
   direct(Array.from({length:3},(_,i)=>({id:'bridge'+i,demo:i})));
-  GlimpseBridge.move(1);
-  const bridgeMovedWhileReading=position===1 && !GlimpseBridge.canAcceptShare();
+  PickletBridge.move(1);
+  const bridgeMovedWhileReading=position===1 && !PickletBridge.canAcceptShare();
   home();
-  check(bridgeMovedWhileReading && GlimpseBridge.canAcceptShare(),'Bridge calls reach the viewer');
+  check(bridgeMovedWhileReading && PickletBridge.canAcceptShare(),'Bridge calls reach the viewer');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');
@@ -207,7 +207,7 @@ async function run() {
   device=onDevice({initialise:async()=>({error:true})});
   await collectionChanged(false);
   check(!$('home').hidden && !$('notice').hidden &&
-    $('notice').textContent==='This share could not be read. Try choosing the photos and videos in Glimpse instead.',
+    $('notice').textContent==='This share could not be read. Try choosing the photos and videos in Picklet instead.',
     'An unreadable share explains itself');
   device.restore();savedSet=[];home();
   $('help').click();$('guidePrivacy').click();
@@ -241,15 +241,15 @@ async function run() {
   starting=true;
   const resuming=init();
   await nextFrame();
-  GlimpseBridge.handleBack();
+  PickletBridge.handleBack();
   releaseResume();await resuming;
   check(!device.calls.includes('finish') && reading,'Back during a resume never finishes');
   launch.delete('resume');device.restore();savedSet=[];home();
   $('intro').textContent=deviceCopy.intro;$('note').textContent=deviceCopy.note;
   $('shareTip').hidden=deviceCopy.shareTip;
-  console.log('GLIMPSE PASS '+results.length);
+  console.log('PICKLET PASS '+results.length);
   return results.join('\n');
 }
-run().catch(e=>{console.log('GLIMPSE FAIL '+e.message);return 'FAIL '+e.message+' '+e.stack;}).then(result=>{
+run().catch(e=>{console.log('PICKLET FAIL '+e.message);return 'FAIL '+e.message+' '+e.stack;}).then(result=>{
   document.body.textContent=result;document.body.style.cssText='white-space:pre-line;font:15px/1.8 sans-serif;padding:18px';
 });

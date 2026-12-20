@@ -12,5 +12,5 @@ local.properties
 *.aab
 *.log
 **/__pycache__/
-Glimpse-Preview.html
+Picklet-Preview.html
 

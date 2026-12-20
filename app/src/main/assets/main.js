@@ -55,7 +55,7 @@ async function startUp() {
   }
   $('intro').textContent='Show a child only the photos and videos you pick.';
   $('shareTip').hidden=false;
-  $('note').textContent='Glimpse never goes online. It keeps a list of what you choose, never copies of your photos.';
+  $('note').textContent='Picklet never goes online. It keeps a list of what you choose, never copies of your photos.';
   const shared=Number(launch.get('shared'));
   if(shared>0) showPreparing(shared);
   await loadPreferences();
@@ -65,7 +65,7 @@ async function startUp() {
   if(shown && launch.get('resume')==='1' && currentPanel==='home' && savedSet.length) continueViewing();
 }
 // Native calls the page only through this object, so freezing it keeps that surface fixed.
-window.GlimpseBridge=Object.freeze({
+window.PickletBridge=Object.freeze({
   collectionChanged:picked=>collectionChanged(picked),
   clipClosed:clip=>clipClosed(clip),
   setSafeArea:(top,right,bottom,left)=>setSafeArea(top,right,bottom,left),
