@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Picklet store screenshot frame</title>
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; }
+  body {
+    position: relative;
+    background: linear-gradient(#a9dcf8, #72b6ea);
+    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif;
+  }
+  .hill { position: absolute; left: 0; bottom: 0; width: 1080px; height: 420px; }
+  .sparkle { position: absolute; }
+  .caption {
+    position: absolute; left: 80px; right: 80px; top: 120px; height: 230px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0; text-align: center; color: #24386e;
+    font-size: 86px; font-weight: 800; line-height: 1.08; letter-spacing: -1.5px;
+    text-wrap: balance;
+  }
+  .phone {
+    position: absolute; left: 50%; top: 400px; transform: translateX(-50%);
+    width: 756px; height: 1344px; padding: 22px;
+    border-radius: 86px; background: #24386e;
+    box-shadow: 0 34px 70px rgba(29, 48, 96, .32), inset 0 0 0 4px #3a5190;
+  }
+  .phone img { display: block; width: 756px; height: 1344px; border-radius: 64px; }
+</style>
+</head>
+<body>
+<svg class="hill" viewBox="0 0 1080 420" aria-hidden="true">
+  <path d="M0 220Q300 120 560 190T1080 150V420H0Z" fill="#9fd38a" opacity=".5"/>
+  <path d="M0 320Q340 250 640 300T1080 270V420H0Z" fill="#fff8e7" opacity=".55"/>
+</svg>
+<svg class="sparkle" style="left:70px;top:70px" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l9 19 19 9-19 9-9 19-9-19-19-9 19-9z" fill="#fff8e7" opacity=".85"/></svg>
+<svg class="sparkle" style="right:84px;top:340px" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l9 19 19 9-19 9-9 19-9-19-19-9 19-9z" fill="#fff8e7" opacity=".75"/></svg>
+<svg class="sparkle" style="right:150px;top:56px" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="#f6a55b"/></svg>
+<h1 class="caption" id="caption"></h1>
+<div class="phone"><img id="screen" alt=""></div>
+<script>
+  const shots = {
+    1: { image: "01-home.png", caption: "Only the photos you choose" },
+    2: { image: "02-review.png", caption: "Pick once, continue anytime" },
+    3: { image: "03-viewer.png", caption: "Swipe through, nothing to delete" },
+    4: { image: "04-grid.png", caption: "Every picture at a glance" },
+    5: { image: "05-finish.png", caption: "A grown-up hold to finish" }
+  };
+  const shot = shots[new URLSearchParams(location.search).get("shot")] || shots[1];
+  document.getElementById("caption").textContent = shot.caption;
+  document.getElementById("screen").src = "../docs/play/screenshots/raw/" + shot.image;
+</script>
+</body>
+</html>
