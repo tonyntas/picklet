@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs><linearGradient id="skyBackground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9dcf8"/><stop offset="1" stop-color="#72b6ea"/></linearGradient>
+<linearGradient id="pictureSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe4fb"/><stop offset="1" stop-color="#e5f4fd"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#skyBackground)"/>
+<path d="M0 840Q300 760 560 830T1024 810V1024H0Z" fill="#9fd38a" opacity=".5"/>
+<path d="M190 210l10 26 26 10-26 10-10 26-10-26-26-10 26-10z" fill="#fff8e7" opacity=".85"/>
+<path d="M840 300l7 18 18 7-18 7-7 18-7-18-18-7 18-7z" fill="#fff8e7" opacity=".75"/>
+<circle cx="820" cy="820" r="10" fill="#fff8e7" opacity=".6"/>
+</svg>

@@ -6,7 +6,7 @@ const siteDirectory=path.join(__dirname,'..','site');
 // Screenshots will be added later, and binary image bytes can contain any character, so only text files are scanned.
 const textExtensions=new Set(['.html','.htm','.svg','.css','.txt','.xml','.json','.md']);
 const markupExtensions=new Set(['.html','.htm','.svg']);
-const addressAttributes=new Set(['src','href','xlink:href','srcset','imagesrcset','poster','data','action','formaction','background']);
+const addressAttributes=new Set(['src','href','xlink:href','srcset','imagesrcset','poster','data','action','formaction','background','ping']);
 const storeAddressPrefix='https://play.google.com/';
 
 function siteFiles(directory=siteDirectory) {
@@ -52,7 +52,9 @@ function addresses(markup) {
   return tags(markup).flatMap(tag=>tag.attributes.filter(attribute=>addressAttributes.has(attribute.name)).flatMap(attribute=>{
     const values=attribute.name.endsWith('srcset')
       ?decodeCharacterReferences(attribute.value).split(',').map(candidate=>candidate.trim().split(/\s+/)[0]).filter(Boolean)
-      :[attribute.value];
+      :attribute.name==='ping'
+        ?decodeCharacterReferences(attribute.value).split(/\s+/).filter(Boolean)
+        :[attribute.value];
     return values.map(value=>({tag:tag.name,attribute:attribute.name,address:normaliseAddress(value)}));
   }));
 }
