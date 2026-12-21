@@ -47,7 +47,7 @@ async function init() {
 }
 async function startUp() {
   if(!Native.onDevice) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button><button class="quiet" id="guidePrivacy">Privacy policy</button>';
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the orange grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button><button class="quiet" id="guidePrivacy">Privacy policy</button>';
     $('returnHome').onclick=home;$('guidePrivacy').onclick=openPrivacy;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';

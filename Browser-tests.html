@@ -8,10 +8,10 @@
 <title>Picklet • Photo viewer</title>
 <style>*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-:root{font-family:ui-rounded,"Avenir Next",system-ui,sans-serif;color:#123d36;background:#f8f7ee;--pine:#144d42;--gold:#ffcf67;--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
+:root{font-family:ui-rounded,"Avenir Next",system-ui,sans-serif;color:var(--ink);background:var(--cream);--ink:#24386e;--ink-shadow:#172447;--muted:#4d5b7c;--cream:#fff8e7;--sky:#e2f1fb;--butter:#f8e6b2;--blush:#fde4df;--line:#d5e2f0;--apricot:#f6a55b;--rust:#a3461b;--focus:#3f74c4;--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
 body,h1,h2,h3,p{margin:0}body{overscroll-behavior:none}
 button,input{font:inherit}button{cursor:pointer;border:0;background:none;color:inherit;font-weight:650;display:flex;align-items:center;justify-content:center;gap:11px;min-height:48px;touch-action:manipulation;user-select:none}
-button:focus-visible,input:focus-visible{outline:3px solid #ed9959;outline-offset:3px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 button:disabled{opacity:.35;cursor:default}
 button:active:not(:disabled){transform:scale(.97)}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -19,7 +19,7 @@ img{-webkit-user-drag:none;pointer-events:none;user-select:none}
 #landing{width:min(100%,1040px);min-height:100vh;margin:auto;display:flex;flex-direction:column;padding:calc(22px + var(--safe-top)) calc(clamp(20px,5vw,50px) + var(--safe-right)) calc(30px + var(--safe-bottom)) calc(clamp(20px,5vw,50px) + var(--safe-left))}
 header,.brand{display:flex;align-items:center;justify-content:space-between}
 .brand{font-size:25px;letter-spacing:-1px;font-weight:780;gap:10px}.brand svg{height:39px;width:39px;stroke:none}
-.headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid #ccd5c9}.actions{display:flex;gap:10px}
+.headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid var(--line)}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:24px 0 16px;text-align:center;display:flex;flex-direction:column;gap:12px}
 section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
 #settings,#guide,#privacy{margin-top:8px}
@@ -30,32 +30,32 @@ section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
 
 
 h1,h2{font-size:clamp(34px,5.6vh,48px);line-height:1.06;letter-spacing:-.052em;font-weight:770}h2{font-size:32px}
-p{color:#566a62;font-size:16px;line-height:1.55;margin:15px 0 23px}
-section button{width:100%;border-radius:17px}button.primary{background:var(--pine);color:white;min-height:57px;font-size:17px;box-shadow:0 4px 0 #10362d}
-small{display:block;font-size:13px;line-height:1.5;color:#596860}
-#notice{background:#ffe4d8;color:#85391b;padding:16px;border-radius:12px;margin:0 auto}
+p{color:var(--muted);font-size:16px;line-height:1.55;margin:15px 0 23px}
+section button{width:100%;border-radius:17px}button.primary{background:var(--ink);color:white;min-height:57px;font-size:17px;box-shadow:0 4px 0 var(--ink-shadow)}
+small{display:block;font-size:13px;line-height:1.5;color:var(--muted)}
+#notice{background:var(--blush);color:var(--rust);padding:16px;border-radius:12px;margin:0 auto}
 #guide,#privacy{text-align:left;max-width:450px;gap:6px;overflow-wrap:anywhere}#guide h2,#privacy h2{margin-bottom:8px}#guide h3,#privacy h3{margin-top:18px}#guide .primary,#privacy .primary{margin-top:24px}
-#samples{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#samples img{border-radius:13px;width:31%;aspect-ratio:1;object-fit:cover;background:#d2dfd0}
+#samples{display:flex;gap:6px;justify-content:center;margin-bottom:8px}#samples img{border-radius:13px;width:31%;aspect-ratio:1;object-fit:cover;background:var(--sky)}
 #reader{user-select:none;position:fixed;top:0;left:0;bottom:0;right:0;background:#000;color:#fff;overflow:hidden}
 #stage,#frame{position:absolute;top:0;left:0;bottom:0;right:0;touch-action:none;overflow:hidden;display:grid;place-items:center}
 #frame img{position:absolute;object-fit:contain;width:100%;height:100%;will-change:transform}
 #missing{color:white}.bar{position:absolute;display:flex;gap:20px;align-items:center;justify-content:space-between;width:100%;left:0;padding:16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));transition:opacity .18s;pointer-events:none}
 .bar>*{pointer-events:auto}.top{top:0;padding-top:calc(12px + var(--safe-top))}
-.round{min-width:50px;height:50px;border-radius:50%;background:#10191b8c;color:white;backdrop-filter:blur(12px);border:1px solid #ffffff40;box-shadow:0 2px 12px #000a}
+.round{min-width:50px;height:50px;border-radius:50%;background:#0e16308c;color:white;backdrop-filter:blur(12px);border:1px solid #ffffff40;box-shadow:0 2px 12px #000a}
 .round svg{filter:drop-shadow(0 1px 2px #000c)}
-#exit{touch-action:none}#exit.holding{background:#934623}
-#toggle{background:var(--gold);color:#173e36;border:0}#toggle svg{filter:none}
+#exit{touch-action:none}#exit.holding{background:var(--rust)}
+#toggle{background:var(--apricot);color:var(--ink);border:0}#toggle svg{filter:none}
 #bottom{bottom:0;max-width:560px;left:50%;transform:translateX(-50%);padding-bottom:calc(14px + var(--safe-bottom))}
-#seek{flex:1;min-width:0;margin:0;accent-color:var(--gold);height:36px}
+#seek{flex:1;min-width:0;margin:0;accent-color:var(--apricot);height:36px}
 #seek::-webkit-slider-runnable-track{background:#ffffff8c;border-radius:12px;height:5px;box-shadow:0 1px 6px #000c}
 #seek::-webkit-slider-thumb{margin-top:-6px}
-#hint,#index{margin:0;color:white;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;background:#0a1d218c;backdrop-filter:blur(12px);padding:8px 15px;border-radius:28px;text-align:center;text-shadow:0 1px 3px #000c;box-shadow:0 2px 12px #0008}
+#hint,#index{margin:0;color:white;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;background:#0b15308c;backdrop-filter:blur(12px);padding:8px 15px;border-radius:28px;text-align:center;text-shadow:0 1px 3px #000c;box-shadow:0 2px 12px #0008}
 #hint{position:absolute;bottom:calc(94px + var(--safe-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90%}
 .clean .bar{opacity:0;pointer-events:none}.clean .bar>*{pointer-events:none}
-#tiles{position:absolute;top:calc(82px + var(--safe-top));left:0;bottom:0;right:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#ffc768 #132d2d;padding:4px}
-#rail{position:relative}#rail button{border-radius:10px;background:#1c3032;overflow:hidden;padding:0;position:absolute}
-#rail img{width:100%;height:100%;object-fit:cover}#rail span{position:absolute;bottom:5px;right:5px;background:#081919aa;font-size:12px;padding:3px 7px;border-radius:10px}
-#rail .active{outline:4px solid var(--gold);outline-offset:-4px}
+#tiles{position:absolute;top:calc(82px + var(--safe-top));left:0;bottom:0;right:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--apricot) #111a33;padding:4px}
+#rail{position:relative}#rail button{border-radius:10px;background:#1a2440;overflow:hidden;padding:0;position:absolute}
+#rail img{width:100%;height:100%;object-fit:cover}#rail span{position:absolute;bottom:5px;right:5px;background:#0b1530aa;font-size:12px;padding:3px 7px;border-radius:10px}
+#rail .active{outline:4px solid var(--apricot);outline-offset:-4px}
 @media(max-height:720px){#landing{padding-top:calc(12px + var(--safe-top))}section{padding:12px 0;gap:10px}#intro{margin-bottom:6px}}
 @media(max-height:460px) and (orientation:landscape){h1{font-size:28px}#landing{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}#home{width:min(80%,540px)}h1 br{display:none}.bar{padding:calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))}#intro{font-size:14px}}
 /* Explicit dimensions also support the WebView supplied on older phones. */
@@ -71,30 +71,30 @@ small{display:block;font-size:13px;line-height:1.5;color:#596860}
 #missing{text-align:center;padding:0 24px}
 @media(max-height:460px) and (orientation:landscape){#headline{display:none}}
 #seek{-webkit-appearance:none;appearance:none;background:transparent}
-#seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:50%;background:var(--gold);border:2px solid #0b1516}
-#seek::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--gold);border:2px solid #0b1516}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7.5px;border-radius:50%;background:var(--apricot);border:2px solid #101a33}
+#seek::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--apricot);border:2px solid #101a33}
 #seek::-moz-range-track{height:5px;background:#ffffff69;border-radius:12px}
-#playClip,#movieClose{position:absolute;left:50%;transform:translateX(-50%);border-radius:24px;padding:0 18px;background:#15352ef2;color:white;white-space:nowrap}
-#playClip{top:50%;transform:translate(-50%,-50%);background:#12352ee6}
+#playClip,#movieClose{position:absolute;left:50%;transform:translateX(-50%);border-radius:24px;padding:0 18px;background:#24386ef2;color:white;white-space:nowrap}
+#playClip{top:50%;transform:translate(-50%,-50%);background:#24386ee6}
 #movie{position:absolute;top:0;left:0;width:100%;height:100%;background:black}
 #movieClose{top:calc(18px + var(--safe-top));right:calc(18px + var(--safe-right));left:auto;transform:none}
-#samples span{display:grid;place-items:center;width:31%;background:#173e36;color:white;min-height:86px;border-radius:12px}
+#samples span{display:grid;place-items:center;width:31%;background:var(--ink);color:white;min-height:86px;border-radius:12px}
 .clean #playClip{visibility:hidden}
-#version{font-size:13px;font-weight:500;letter-spacing:0;opacity:.6;margin-left:8px}
+#version{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:8px}
 #settings{text-align:left}#settings h2{margin-bottom:10px}
-.setting{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #d7ddd2;border-radius:17px;padding:16px 18px;margin-bottom:8px;cursor:pointer}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--line);border-radius:17px;padding:16px 18px;margin-bottom:8px;cursor:pointer}
 .setting strong{display:block;font-size:17px}.setting small{margin-top:3px}
-.setting input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:#c7cec1;position:relative;margin:0;transition:background .15s;cursor:pointer}
+.setting input{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:30px;border-radius:15px;background:#7b88a8;position:relative;margin:0;transition:background .15s;cursor:pointer}
 .setting input::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:transform .15s}
-.setting input:checked{background:var(--pine)}.setting input:checked::after{transform:translateX(22px)}
-.spinner{width:44px;height:44px;margin:0 auto 22px;border-radius:50%;border:4px solid #d2dfd0;border-top-color:var(--pine);animation:spin .9s linear infinite}
+.setting input:checked{background:var(--ink)}.setting input:checked::after{transform:translateX(22px)}
+.spinner{width:44px;height:44px;margin:0 auto 22px;border-radius:50%;border:4px solid var(--sky);border-top-color:var(--ink);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spinner{animation-duration:2.5s}}
-.tip{display:flex;flex-direction:column;gap:4px;text-align:left;background:#e6eddf;color:#195246;border-radius:17px;padding:14px 16px;margin:12px 0 0;font-size:14px;line-height:1.5}
+.tip{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--sky);color:var(--ink);border-radius:17px;padding:14px 16px;margin:12px 0 0;font-size:14px;line-height:1.5}
 .tip strong{font-size:15px}
-#addMore,#open:not(.primary){background:#e6eddf;color:#195246;min-height:52px}
-button.quiet{background:none;min-height:44px;font-size:15px;color:#195246}#newSet.quiet{color:#8a3b1e}
-.warning{background:#fff1d6;color:#7a4b0d;border-radius:12px;padding:12px 14px;margin:0;font-size:15px}
+#addMore,#open:not(.primary){background:var(--sky);color:var(--ink);min-height:52px}
+button.quiet{background:none;min-height:44px;font-size:15px;color:var(--ink)}#newSet.quiet{color:var(--rust)}
+.warning{background:var(--butter);color:var(--rust);border-radius:12px;padding:12px 14px;margin:0;font-size:15px}
 </style>
 </head>
 <body>
@@ -118,15 +118,15 @@ button.quiet{background:none;min-height:44px;font-size:15px;color:#195246}#newSe
 <button class="primary" id="open"><svg><use href="#photoIcon"/></svg><span id="openLabel">Choose photos and videos</span></button>
 <button id="newSet" class="quiet" hidden>Start a new set</button>
 <input type="file" accept="image/*,video/*" id="files" multiple hidden>
-<div id="shareTip" class="tip" hidden><strong>Picklet remembers what you choose</strong><span>Photos and videos picked here are still there next time, ready to continue. You can also select items in Google Photos, tap <b>Share</b> and choose <b>Picklet</b>, up to about 285 at once, but shared items last for this visit only.</span></div>
+<div id="shareTip" class="tip" hidden><strong>Picklet remembers what you choose</strong><span>Photos and videos picked here are still there next time, ready to continue. You can also select items in your gallery or photos app, tap <b>Share</b> and choose <b>Picklet</b>, up to about 285 at once, but shared items last for this visit only.</span></div>
 <small id="note"></small>
 </section>
 <section id="guide" hidden>
 <h2>For parents</h2>
 <h3>Choose photos and videos</h3>
-<p>Tap Choose photos and videos and pick from your phone. Picklet remembers the set and the last picture viewed, so next time you can continue straight away. Use Add more to pick another batch. Picklet keeps only a list of what you chose, never copies, and never connects to the internet. Photos stored only in Google's cloud still need a connection for Android to fetch them.</p>
-<h3>Share from Google Photos</h3>
-<p>Open an album or a person in Google Photos, select pictures or videos and tap Share → Picklet. Android allows up to about 285 items in one share. Shared items join the current set for this visit only and need sharing again after Picklet closes.</p>
+<p>Tap Choose photos and videos and pick from your phone. Picklet remembers the set and the last picture viewed, so next time you can continue straight away. Use Add more to pick another batch. Picklet keeps only a list of what you chose, never copies, and never connects to the internet. Photos stored only in the cloud still need a connection for Android to fetch them.</p>
+<h3>Share from your gallery</h3>
+<p>Open an album in your gallery or photos app, select pictures or videos and tap Share → Picklet. Android allows up to about 285 items in one share. Shared items join the current set for this visit only and need sharing again after Picklet closes.</p>
 <h3>Before handing over</h3>
 <p>Check the pictures first. Face matching can include mistakes. Pin Picklet using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
 <h3>Open-source licences</h3>
@@ -806,7 +806,7 @@ async function init() {
 }
 async function startUp() {
   if(!Native.onDevice) {
-    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the yellow grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button><button class="quiet" id="guidePrivacy">Privacy policy</button>';
+    $('guide').innerHTML='<h2>Offline preview</h2><p>Pick photos or videos from your device. This preview needs no connection. Sharing from other apps is available in the Android app only.</p><h3>While viewing</h3><p>Swipe to move, double-tap to zoom or tap the orange grid to jump to any picture. Use the arrows or the slider for large selections.</p><p>Hold the padlock for two seconds to return. This preview does not lock your device.</p><button class="primary" id="returnHome">Got it</button><button class="quiet" id="guidePrivacy">Privacy policy</button>';
     $('returnHome').onclick=home;$('guidePrivacy').onclick=openPrivacy;
     $('intro').textContent='Browse photos and videos from this device in a read-only viewer.';
     $('note').textContent='Offline preview · Your pictures stay on this device.';

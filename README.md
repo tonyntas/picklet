@@ -24,7 +24,7 @@ The privacy policy is in the app (from the guide and from Settings) and on the w
 
 ## Try the browser preview
 
-Run `node tests/preview.cjs` and open the generated Picklet-Preview.html in a browser. Choose pictures from your computer. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the yellow grid to jump to any picture. Hold the padlock for two seconds to leave. The preview has no Android share sheet, pinning, settings or auto-play.
+Run `node tests/preview.cjs` and open the generated Picklet-Preview.html in a browser. Choose pictures from your computer. Swipe, use the arrows or scrub along the bar. Double-tap or pinch to zoom, tap once to hide the controls and tap the orange grid to jump to any picture. Hold the padlock for two seconds to leave. The preview has no Android share sheet, pinning, settings or auto-play.
 
 ## Build the Android app
 

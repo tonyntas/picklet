@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
         web=createWebView();
         page=new Page(web);
         frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.BLACK);
+        frame.setBackgroundColor(getColor(R.color.page_background));
         frame.addView(web);
         clips=new ClipPlayer(this,frame,library,page);
         if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU) {
@@ -94,6 +94,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(frame);
+        matchSystemBarIcons(!viewing);
         loadViewer(viewing);
     }
 
@@ -112,7 +113,7 @@ public final class MainActivity extends Activity {
 
     private WebView createWebView() {
         WebView created=new WebView(this);
-        created.setBackgroundColor(Color.rgb(246,247,239));
+        created.setBackgroundColor(getColor(R.color.page_background));
         created.setLongClickable(false);
         created.setOnLongClickListener(view->true);
         created.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -311,6 +312,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showSystemBars(boolean visible) {
+        matchSystemBarIcons(visible);
         if (Build.VERSION.SDK_INT<Build.VERSION_CODES.R) return;
         WindowInsetsController controller=getWindow().getInsetsController();
         if(controller==null) return;
@@ -318,6 +320,31 @@ public final class MainActivity extends Activity {
         else {
             controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             controller.hide(WindowInsets.Type.systemBars());
+        }
+    }
+
+    /** The parent's screens are cream and need dark bar icons. The viewer is dark and keeps light ones. */
+    private void matchSystemBarIcons(boolean lightScreen) {
+        if (Build.VERSION.SDK_INT>=Build.VERSION_CODES.R) {
+            WindowInsetsController controller=getWindow().getInsetsController();
+            int lightBars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if(controller!=null) controller.setSystemBarsAppearance(lightScreen?lightBars:0,lightBars);
+        }
+        // Android 11 lets the theme's light bar flags override the controller, so both must agree.
+        if (Build.VERSION.SDK_INT<=Build.VERSION_CODES.R) matchLegacySystemBarIcons(lightScreen);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void matchLegacySystemBarIcons(boolean lightScreen) {
+        View decor=getWindow().getDecorView();
+        int lightBars=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int flags=decor.getSystemUiVisibility();
+        decor.setSystemUiVisibility(lightScreen?flags | lightBars:flags & ~lightBars);
+        // Before Android 11 the viewer does not draw behind the bars, so they stay opaque and follow the screen's colour.
+        if (Build.VERSION.SDK_INT<Build.VERSION_CODES.R) {
+            int background=lightScreen?getColor(R.color.page_background):Color.BLACK;
+            getWindow().setStatusBarColor(background);
+            getWindow().setNavigationBarColor(background);
         }
     }
 
