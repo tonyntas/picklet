@@ -1,6 +1,8 @@
 Picklet
 This project is independent of Google.
 
+Picklet is free software, licensed under the GNU General Public License version 3. See LICENSE.
+
 Third-party components
 
 AndroidX Media3 (androidx.media3:media3-exoplayer and androidx.media3:media3-ui) by The Android Open Source Project.

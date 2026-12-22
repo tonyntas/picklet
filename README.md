@@ -53,3 +53,7 @@ tests/run-browser.sh
 ## Publishing on Google Play
 
 Everything needed to fill in the Play Console, run the closed test and build the release is in [docs/play/](docs/play/README.md). Optional tips are a possible later step, researched in [docs/research/2026-12-16-monetisation.md](docs/research/2026-12-16-monetisation.md).
+
+## Licence
+
+Picklet is free software under the [GNU General Public License version 3](LICENSE). Third-party notices are in [NOTICE.txt](NOTICE.txt).
