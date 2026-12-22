@@ -35,7 +35,7 @@ Use JDK 17 and the Android SDK with platform 36. The Gradle 8.13 wrapper is incl
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-On Windows use `gradlew.bat`. Release builds and signing are described in [docs/play/release-build.md](docs/play/release-build.md).
+On Windows use `gradlew.bat`. Release builds and signing are described in [RELEASING.md](RELEASING.md).
 
 ## Run the tests
 
@@ -52,7 +52,7 @@ tests/run-browser.sh
 
 ## Publishing on Google Play
 
-Everything needed to fill in the Play Console, run the closed test and build the release is in [docs/play/](docs/play/README.md). Optional tips are a possible later step, researched in [docs/research/2026-12-16-monetisation.md](docs/research/2026-12-16-monetisation.md).
+Building and signing the release is in [RELEASING.md](RELEASING.md), and publishing the website in [PUBLISHING.md](PUBLISHING.md).
 
 ## Licence
 

@@ -53,7 +53,7 @@
   };
   const shot = shots[new URLSearchParams(location.search).get("shot")] || shots[1];
   document.getElementById("caption").textContent = shot.caption;
-  document.getElementById("screen").src = "../docs/play/screenshots/raw/" + shot.image;
+  document.getElementById("screen").src = "screenshots/raw/" + shot.image;
 </script>
 </body>
 </html>

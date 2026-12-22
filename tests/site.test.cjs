@@ -8,7 +8,7 @@ const textExtensions=new Set(['.html','.htm','.svg','.css']);
 const imageExtensions=new Set(['.png','.jpg','.jpeg','.webp','.ico']);
 // A file the checks cannot read, such as a script or a document of an unknown type, could slip past them.
 const allowedExtensions=new Set([...textExtensions,...imageExtensions]);
-const publishingGuide=path.join(__dirname,'..','docs','play','github-pages.md');
+const publishingGuide=path.join(__dirname,'..','PUBLISHING.md');
 const markupExtensions=new Set(['.html','.htm','.svg']);
 const addressAttributes=new Set(['src','href','xlink:href','srcset','imagesrcset','poster','data','action','formaction','background','ping']);
 const storeAddressPrefix='https://play.google.com/';
@@ -80,9 +80,9 @@ test('every site file has an allowed type',()=>{
 
 test('the publishing guide lists exactly the files in the site folder',()=>{
   const commands=[...read(publishingGuide).matchAll(/^\s*git add (.+)$/gm)].map(match=>match[1].trim().split(/\s+/));
-  assert.equal(commands.length,1,'docs/play/github-pages.md must have exactly one git add command');
+  assert.equal(commands.length,1,'PUBLISHING.md must have exactly one git add command');
   assert.deepEqual([...commands[0]].sort(),siteFiles().map(relativeName).sort(),
-    'the git add command in docs/play/github-pages.md must list every file in site/ and nothing else');
+    'the git add command in PUBLISHING.md must list every file in site/ and nothing else');
 });
 
 test('the site has an index page and a privacy policy',()=>{
