@@ -3,8 +3,12 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const siteDirectory=path.join(__dirname,'..','site');
-// Screenshots will be added later, and binary image bytes can contain any character, so only text files are scanned.
-const textExtensions=new Set(['.html','.htm','.svg','.css','.txt','.xml','.json','.md']);
+// Binary image bytes can contain any character, so only text files are scanned.
+const textExtensions=new Set(['.html','.htm','.svg','.css']);
+const imageExtensions=new Set(['.png','.jpg','.jpeg','.webp','.ico']);
+// A file the checks cannot read, such as a script or a document of an unknown type, could slip past them.
+const allowedExtensions=new Set([...textExtensions,...imageExtensions]);
+const publishingGuide=path.join(__dirname,'..','docs','play','github-pages.md');
 const markupExtensions=new Set(['.html','.htm','.svg']);
 const addressAttributes=new Set(['src','href','xlink:href','srcset','imagesrcset','poster','data','action','formaction','background','ping']);
 const storeAddressPrefix='https://play.google.com/';
@@ -68,6 +72,18 @@ function styleSheets(file) {
 }
 const styleAddresses=css=>[...css.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi)]
   .map(match=>normaliseAddress(match[1]??match[2]??match[3]));
+
+test('every site file has an allowed type',()=>{
+  for (const file of siteFiles())
+    assert.ok(allowedExtensions.has(extension(file)),relativeName(file)+' has a file type the site checks do not allow');
+});
+
+test('the publishing guide lists exactly the files in the site folder',()=>{
+  const commands=[...read(publishingGuide).matchAll(/^\s*git add (.+)$/gm)].map(match=>match[1].trim().split(/\s+/));
+  assert.equal(commands.length,1,'docs/play/github-pages.md must have exactly one git add command');
+  assert.deepEqual([...commands[0]].sort(),siteFiles().map(relativeName).sort(),
+    'the git add command in docs/play/github-pages.md must list every file in site/ and nothing else');
+});
 
 test('the site has an index page and a privacy policy',()=>{
   const names=markupFiles().map(relativeName);

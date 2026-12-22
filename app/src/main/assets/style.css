@@ -11,7 +11,7 @@ img{-webkit-user-drag:none;pointer-events:none;user-select:none}
 #landing{width:min(100%,1040px);min-height:100vh;margin:auto;display:flex;flex-direction:column;padding:calc(22px + var(--safe-top)) calc(clamp(20px,5vw,50px) + var(--safe-right)) calc(30px + var(--safe-bottom)) calc(clamp(20px,5vw,50px) + var(--safe-left))}
 header,.brand{display:flex;align-items:center;justify-content:space-between}
 .brand{font-size:25px;letter-spacing:-1px;font-weight:780;gap:10px}.brand svg{height:39px;width:39px;stroke:none}
-.headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid var(--line)}.actions{display:flex;gap:10px}
+.headerButton{border-radius:50%;width:48px;min-height:48px;flex:none;font-size:18px;border:1px solid var(--line)}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:24px 0 16px;text-align:center;display:flex;flex-direction:column;gap:12px}
 section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
 #settings,#guide,#privacy{margin-top:8px}

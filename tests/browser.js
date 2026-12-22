@@ -66,6 +66,14 @@ async function run() {
   const bridgeMovedWhileReading=position===1 && !PickletBridge.canAcceptShare();
   home();
   check(bridgeMovedWhileReading && PickletBridge.canAcceptShare(),'Bridge calls reach the viewer');
+  const productionFetch=window.fetch,systemBarsRequests=[];
+  window.fetch=address=>{systemBarsRequests.push(new URL(address,location.href).searchParams);return Promise.resolve(new Response(''));};
+  try { Native.setSystemBarsVisible(false);Native.setSystemBarsVisible(true);Native.setSystemBarsVisible(false); }
+  finally { window.fetch=productionFetch; }
+  const sequences=systemBarsRequests.map(request=>Number(request.get('sequence')));
+  check(systemBarsRequests.map(request=>request.get('visible')).join()==='0,1,0' &&
+    sequences.every((sequence,index)=>Number.isInteger(sequence) && sequence>0 && (index===0 || sequence>sequences[index-1])),
+    'System bar requests carry an increasing sequence');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');

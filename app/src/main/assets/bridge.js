@@ -1,4 +1,6 @@
 'use strict';
+// Native applies only the newest panel change, because each request is served on its own thread and can overtake another.
+let systemBarsSequence=0;
 const Native={
   onDevice:location.origin==='https://appassets.androidplatform.net',
   async initialise() {
@@ -11,7 +13,8 @@ const Native={
     fetch('/preferences?autoplay='+(autoplay?'1':'0'),{cache:'no-store'}).catch(()=>{});
   },
   setSystemBarsVisible(visible) {
-    fetch('/system-bars?visible='+(visible?'1':'0')).catch(()=>{});
+    systemBarsSequence++;
+    fetch('/system-bars?visible='+(visible?'1':'0')+'&sequence='+systemBarsSequence).catch(()=>{});
   },
   async isMotion(item) {
     const response=await fetch('/motion?index='+item.local+'&set='+(item.generation||0));

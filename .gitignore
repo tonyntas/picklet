@@ -14,3 +14,5 @@ local.properties
 **/__pycache__/
 Picklet-Preview.html
 
+.superpowers/
+.lavish/

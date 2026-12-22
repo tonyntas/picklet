@@ -54,6 +54,8 @@ public final class MainActivity extends Activity {
     // Main thread only.
     private boolean resumed;
     private int renderersReplaced;
+    // Main thread only. Panel changes are served on separate WebView threads, so they can arrive out of order.
+    private int lastSystemBarsRequest;
     private long readySince=NOT_READY;
     // Guarded by this activity's monitor: requests are served on WebView threads, shares arrive on the main thread.
     private boolean shareUnreadable;
@@ -153,7 +155,7 @@ public final class MainActivity extends Activity {
                     Uri address=request.getUrl();
                     if (!"https".equals(address.getScheme()) || !HOST.equals(address.getAuthority()) ||
                             !"GET".equals(request.getMethod())) return failure(403);
-                    return serve(address);
+                    return serve(view,address);
                 } catch (RequestParameters.BadRequest malformed) {
                     return failure(400);
                 } catch (MediaLibrary.StaleReference stale) {
@@ -199,6 +201,8 @@ public final class MainActivity extends Activity {
         if(shared>0) address.appendQueryParameter("shared",String.valueOf(shared));
         if(resume) address.appendQueryParameter("resume","1");
         readySince=NOT_READY;
+        // Each page load counts its requests from one again.
+        lastSystemBarsRequest=0;
         page.loading();
         web.loadUrl(address.build().toString());
     }
@@ -450,7 +454,7 @@ public final class MainActivity extends Activity {
         library.holdShare(addresses(selected));
     }
 
-    private WebResourceResponse serve(Uri request) throws Exception {
+    private WebResourceResponse serve(WebView source,Uri request) throws Exception {
         String path=request.getPath();
         if(path==null) return failure(404);
         switch(path) {
@@ -459,7 +463,7 @@ public final class MainActivity extends Activity {
             case "/clear": return clearSet();
             case "/discard": return discardLastBatch();
             case "/stop": return stopClip(request);
-            case "/system-bars": return systemBars(request);
+            case "/system-bars": return systemBars(source,request);
             case "/preferences": return autoplayPreference(request);
             case "/motion": return motion(request);
             case "/image": return image(request);
@@ -509,9 +513,12 @@ public final class MainActivity extends Activity {
         return empty();
     }
 
-    private WebResourceResponse systemBars(Uri request) {
+    private WebResourceResponse systemBars(WebView source,Uri request) throws RequestParameters.BadRequest {
         boolean visible=!"0".equals(request.getQueryParameter("visible"));
+        int sequence=RequestParameters.integerParameter(request,"sequence");
         runOnUiThread(()->{
+            if(source!=web || sequence<=lastSystemBarsRequest) return;
+            lastSystemBarsRequest=sequence;
             viewing=!visible;
             showSystemBars(visible);
         });

@@ -19,7 +19,7 @@ img{-webkit-user-drag:none;pointer-events:none;user-select:none}
 #landing{width:min(100%,1040px);min-height:100vh;margin:auto;display:flex;flex-direction:column;padding:calc(22px + var(--safe-top)) calc(clamp(20px,5vw,50px) + var(--safe-right)) calc(30px + var(--safe-bottom)) calc(clamp(20px,5vw,50px) + var(--safe-left))}
 header,.brand{display:flex;align-items:center;justify-content:space-between}
 .brand{font-size:25px;letter-spacing:-1px;font-weight:780;gap:10px}.brand svg{height:39px;width:39px;stroke:none}
-.headerButton{border-radius:50%;width:42px;min-height:42px;font-size:18px;border:1px solid var(--line)}.actions{display:flex;gap:10px}
+.headerButton{border-radius:50%;width:48px;min-height:48px;flex:none;font-size:18px;border:1px solid var(--line)}.actions{display:flex;gap:10px}
 section{margin:auto;width:min(100%,368px);padding:24px 0 16px;text-align:center;display:flex;flex-direction:column;gap:12px}
 section>p{margin:0}#intro{margin-bottom:12px}#home h1{margin-top:4px}
 #settings,#guide,#privacy{margin-top:8px}
@@ -128,7 +128,7 @@ button.quiet{background:none;min-height:44px;font-size:15px;color:var(--ink)}#ne
 <h3>Share from your gallery</h3>
 <p>Open an album in your gallery or photos app, select pictures or videos and tap Share → Picklet. Android allows up to about 285 items in one share. Shared items join the current set for this visit only and need sharing again after Picklet closes.</p>
 <h3>Before handing over</h3>
-<p>Check the pictures first. Face matching can include mistakes. Pin Picklet using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
+<p>Check the pictures first. Albums made automatically can include mistakes. Pin Picklet using Android if needed. Tap a picture to hide the controls. Unpin first, then hold the padlock for two seconds to finish.</p>
 <h3>Open-source licences</h3>
 <p>Picklet plays clips with AndroidX Media3. It and the other libraries Picklet includes (AndroidX, Guava and the Kotlin standard library) are licensed under the Apache License, Version 2.0. You can read the licence at https://www.apache.org/licenses/LICENSE-2.0</p>
 <button class="primary" id="done">Got it</button>
@@ -226,6 +226,8 @@ let newSetTimer=null,positionTimer=null,seekTimer=null,collectionRequest=0,colle
 </script>
 <script>
 'use strict';
+// Native applies only the newest panel change, because each request is served on its own thread and can overtake another.
+let systemBarsSequence=0;
 const Native={
   onDevice:location.origin==='https://appassets.androidplatform.net',
   async initialise() {
@@ -238,7 +240,8 @@ const Native={
     fetch('/preferences?autoplay='+(autoplay?'1':'0'),{cache:'no-store'}).catch(()=>{});
   },
   setSystemBarsVisible(visible) {
-    fetch('/system-bars?visible='+(visible?'1':'0')).catch(()=>{});
+    systemBarsSequence++;
+    fetch('/system-bars?visible='+(visible?'1':'0')+'&sequence='+systemBarsSequence).catch(()=>{});
   },
   async isMotion(item) {
     const response=await fetch('/motion?index='+item.local+'&set='+(item.generation||0));
@@ -906,6 +909,14 @@ async function run() {
   const bridgeMovedWhileReading=position===1 && !PickletBridge.canAcceptShare();
   home();
   check(bridgeMovedWhileReading && PickletBridge.canAcceptShare(),'Bridge calls reach the viewer');
+  const productionFetch=window.fetch,systemBarsRequests=[];
+  window.fetch=address=>{systemBarsRequests.push(new URL(address,location.href).searchParams);return Promise.resolve(new Response(''));};
+  try { Native.setSystemBarsVisible(false);Native.setSystemBarsVisible(true);Native.setSystemBarsVisible(false); }
+  finally { window.fetch=productionFetch; }
+  const sequences=systemBarsRequests.map(request=>Number(request.get('sequence')));
+  check(systemBarsRequests.map(request=>request.get('visible')).join()==='0,1,0' &&
+    sequences.every((sequence,index)=>Number.isInteger(sequence) && sequence>0 && (index===0 || sequence>sequences[index-1])),
+    'System bar requests carry an increasing sequence');
   direct(Array.from({length:5000},(_,i)=>({id:'sample'+i,demo:i})));
   await $('frame').firstChild.decode();
   check(items.length===5000 && $('frame').offsetWidth>0,'5,000-item sample opened');

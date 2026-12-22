@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <title>Picklet store screenshot frame</title>
 <style>
+  @font-face {
+    font-family: "Picklet Nunito";
+    src: url("fonts/Nunito-Variable.ttf") format("truetype");
+    font-weight: 200 1000;
+  }
   html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; }
   body {
     position: relative;
     background: linear-gradient(#a9dcf8, #72b6ea);
-    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif;
+    font-family: "Picklet Nunito", sans-serif;
   }
   .hill { position: absolute; left: 0; bottom: 0; width: 1080px; height: 420px; }
   .sparkle { position: absolute; }
@@ -40,11 +45,11 @@
 <div class="phone"><img id="screen" alt=""></div>
 <script>
   const shots = {
-    1: { image: "01-home.png", caption: "Only the photos you choose" },
-    2: { image: "02-review.png", caption: "Pick once, continue anytime" },
+    1: { image: "01-home.png", caption: "Show only the pictures you pick" },
+    2: { image: "02-review.png", caption: "Pick once, continue any time" },
     3: { image: "03-viewer.png", caption: "Swipe through, nothing to delete" },
     4: { image: "04-grid.png", caption: "Every picture at a glance" },
-    5: { image: "05-finish.png", caption: "A grown-up hold to finish" }
+    5: { image: "05-finish.png", caption: "Hold the padlock to finish" }
   };
   const shot = shots[new URLSearchParams(location.search).get("shot")] || shots[1];
   document.getElementById("caption").textContent = shot.caption;
